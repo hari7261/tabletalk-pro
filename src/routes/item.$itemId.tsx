@@ -104,7 +104,7 @@ function ItemPage() {
 
         <Section title="Ingredients">
           <div className="flex flex-wrap gap-2">
-            {item.ingredients.map((ing) => (
+            {item.ingredients.map((ing: string) => (
               <span key={ing} className="rounded-full bg-surface px-3 py-1.5 text-sm text-muted-foreground">
                 {ing}
               </span>
