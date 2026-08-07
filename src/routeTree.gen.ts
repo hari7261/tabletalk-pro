@@ -17,6 +17,7 @@ import { Route as MenuRouteImport } from './routes/menu'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TrackRouteImport } from './routes/track'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminTablesRouteImport } from './routes/admin.tables'
 import { Route as ItemItemIdRouteImport } from './routes/item.$itemId'
 
@@ -60,6 +61,11 @@ const TrackRoute = TrackRouteImport.update({
   path: '/track',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminTablesRoute = AdminTablesRouteImport.update({
   id: '/admin/tables',
   path: '/admin/tables',
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/track': typeof TrackRoute
   '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/track': typeof TrackRoute
   '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
+  '/admin': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/track': typeof TrackRoute
   '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
+  '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/track'
     | '/admin/tables'
     | '/item/$itemId'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/track'
     | '/admin/tables'
     | '/item/$itemId'
+    | '/admin'
   id:
     | '__root__'
     | '/'
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/track'
     | '/admin/tables'
     | '/item/$itemId'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -158,6 +170,7 @@ export interface RootRouteChildren {
   TrackRoute: typeof TrackRoute
   AdminTablesRoute: typeof AdminTablesRoute
   ItemItemIdRoute: typeof ItemItemIdRoute
+  AdminIndexRoute: typeof AdminIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -218,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/tables': {
       id: '/admin/tables'
       path: '/admin/tables'
@@ -246,6 +266,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrackRoute: TrackRoute,
   AdminTablesRoute: AdminTablesRoute,
   ItemItemIdRoute: ItemItemIdRoute,
+  AdminIndexRoute: AdminIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
