@@ -34,7 +34,8 @@ function TrackPage() {
     const t = setTimeout(() => {
       setStep((s) => {
         const next = s + 1;
-        toast.success(stages[next].label, { description: stages[next].detail });
+        const stage = stages[next];
+        if (stage) toast.success(stage.label, { description: stage.detail });
         return next;
       });
     }, 4000);
