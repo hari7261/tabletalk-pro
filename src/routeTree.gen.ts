@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as KdsRouteImport } from './routes/kds'
 import { Route as MenuRouteImport } from './routes/menu'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ScanRouteImport } from './routes/scan'
 import { Route as TrackRouteImport } from './routes/track'
+import { Route as AdminTablesRouteImport } from './routes/admin.tables'
 import { Route as ItemItemIdRouteImport } from './routes/item.$itemId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -31,6 +33,11 @@ const CartRoute = CartRouteImport.update({
 const CheckoutRoute = CheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KdsRoute = KdsRouteImport.update({
+  id: '/kds',
+  path: '/kds',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MenuRoute = MenuRouteImport.update({
@@ -53,6 +60,11 @@ const TrackRoute = TrackRouteImport.update({
   path: '/track',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminTablesRoute = AdminTablesRouteImport.update({
+  id: '/admin/tables',
+  path: '/admin/tables',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ItemItemIdRoute = ItemItemIdRouteImport.update({
   id: '/item/$itemId',
   path: '/item/$itemId',
@@ -63,20 +75,24 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/kds': typeof KdsRoute
   '/menu': typeof MenuRoute
   '/profile': typeof ProfileRoute
   '/scan': typeof ScanRoute
   '/track': typeof TrackRoute
+  '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/kds': typeof KdsRoute
   '/menu': typeof MenuRoute
   '/profile': typeof ProfileRoute
   '/scan': typeof ScanRoute
   '/track': typeof TrackRoute
+  '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
 }
 export interface FileRoutesById {
@@ -84,10 +100,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/kds': typeof KdsRoute
   '/menu': typeof MenuRoute
   '/profile': typeof ProfileRoute
   '/scan': typeof ScanRoute
   '/track': typeof TrackRoute
+  '/admin/tables': typeof AdminTablesRoute
   '/item/$itemId': typeof ItemItemIdRoute
 }
 export interface FileRouteTypes {
@@ -96,30 +114,36 @@ export interface FileRouteTypes {
     | '/'
     | '/cart'
     | '/checkout'
+    | '/kds'
     | '/menu'
     | '/profile'
     | '/scan'
     | '/track'
+    | '/admin/tables'
     | '/item/$itemId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/cart'
     | '/checkout'
+    | '/kds'
     | '/menu'
     | '/profile'
     | '/scan'
     | '/track'
+    | '/admin/tables'
     | '/item/$itemId'
   id:
     | '__root__'
     | '/'
     | '/cart'
     | '/checkout'
+    | '/kds'
     | '/menu'
     | '/profile'
     | '/scan'
     | '/track'
+    | '/admin/tables'
     | '/item/$itemId'
   fileRoutesById: FileRoutesById
 }
@@ -127,10 +151,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
+  KdsRoute: typeof KdsRoute
   MenuRoute: typeof MenuRoute
   ProfileRoute: typeof ProfileRoute
   ScanRoute: typeof ScanRoute
   TrackRoute: typeof TrackRoute
+  AdminTablesRoute: typeof AdminTablesRoute
   ItemItemIdRoute: typeof ItemItemIdRoute
 }
 
@@ -155,6 +181,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kds': {
+      id: '/kds'
+      path: '/kds'
+      fullPath: '/kds'
+      preLoaderRoute: typeof KdsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/menu': {
@@ -185,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/tables': {
+      id: '/admin/tables'
+      path: '/admin/tables'
+      fullPath: '/admin/tables'
+      preLoaderRoute: typeof AdminTablesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/item/$itemId': {
       id: '/item/$itemId'
       path: '/item/$itemId'
@@ -199,10 +239,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
+  KdsRoute: KdsRoute,
   MenuRoute: MenuRoute,
   ProfileRoute: ProfileRoute,
   ScanRoute: ScanRoute,
   TrackRoute: TrackRoute,
+  AdminTablesRoute: AdminTablesRoute,
   ItemItemIdRoute: ItemItemIdRoute,
 }
 export const routeTree = rootRouteImport
