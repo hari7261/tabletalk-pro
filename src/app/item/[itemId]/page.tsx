@@ -22,9 +22,9 @@ export default function ItemPage() {
   const [allItems, setAllItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const { add, favorites, toggleFavorite } = useCart();
-  const [qty, setQty] = useState(1);
+  const { add, lines, setQty, favorites, toggleFavorite } = useCart();
   const [selected, setSelected] = useState<string[]>([]);
+  const cartItem = lines.find((l) => l.itemId === itemId);
 
   useEffect(() => {
     fetchMenuItems().then((items) => {
@@ -173,25 +173,45 @@ export default function ItemPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-100 bg-white/95 dark:bg-white/95 backdrop-blur-md px-4 pt-3 pb-6">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
-          <div className="flex items-center gap-3 rounded-full border border-border bg-card px-3 py-2">
-            <button type="button" aria-label="Decrease" onClick={() => setQty((q) => Math.max(1, q - 1))}>
-              <Minus className="size-4" />
+          {cartItem ? (
+            <div className="mx-auto flex max-w-xs items-center justify-between gap-6 bg-primary/10 rounded-full p-1.5 border border-primary/20 transition-all duration-300 w-full">
+              <button
+                type="button"
+                onClick={() => {
+                  setQty(cartItem.key, cartItem.qty - 1);
+                  if (cartItem.qty - 1 === 0) {
+                    toast.success(`Removed ${item.name} from cart`);
+                  }
+                }}
+                className="press grid size-10 place-items-center rounded-full bg-white dark:bg-white text-primary shadow-[0_2px_4px_rgba(0,0,0,0.06)] hover:bg-rose-50 dark:hover:bg-rose-50 active:scale-90 transition-all"
+                aria-label="Decrease quantity"
+              >
+                <Minus className="size-4" />
+              </button>
+              <span className="text-base font-bold text-primary select-none">{cartItem.qty} in cart</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setQty(cartItem.key, cartItem.qty + 1);
+                }}
+                className="press grid size-10 place-items-center rounded-full bg-primary text-white shadow-[0_4px_8px_rgba(229,57,53,0.15)] hover:bg-primary/95 active:scale-90 transition-all"
+                aria-label="Increase quantity"
+              >
+                <Plus className="size-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                add(item, 1, chosen);
+                toast.success(`${item.name} added to cart`);
+              }}
+              className="press flex-1 rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:scale-[1.01] active:scale-[0.99] transition-all duration-300 w-full"
+            >
+              Add to cart · {inr(unit)}
             </button>
-            <span className="w-5 text-center text-sm font-semibold">{qty}</span>
-            <button type="button" aria-label="Increase" onClick={() => setQty((q) => q + 1)}>
-              <Plus className="size-4" />
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              add(item, qty, chosen);
-              toast.success(`${qty} × ${item.name} added to cart`);
-            }}
-            className="press flex-1 rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
-          >
-            Add to cart · {inr(unit * qty)}
-          </button>
+          )}
         </div>
       </div>
     </CustomerShell>
