@@ -244,19 +244,18 @@
   }
 }
 
-/* Responsive Neon red pulsing border style */
-@keyframes neon-pulse {
-  0%, 100% {
-    border-color: rgba(239, 68, 68, 0.45);
-    box-shadow: 0 0 8px rgba(239, 68, 68, 0.15), 0 12px 30px rgba(0, 0, 0, 0.05);
+/* Neon moving SVG stroke border animation */
+@keyframes move-stroke {
+  0% {
+    stroke-dashoffset: 1000;
   }
-  50% {
-    border-color: rgba(239, 68, 68, 0.9);
-    box-shadow: 0 0 16px rgba(239, 68, 68, 0.45), 0 12px 30px rgba(229, 57, 53, 0.12);
+  100% {
+    stroke-dashoffset: 0;
   }
 }
 
-.premium-neon-pulse-card {
-  border: 1.5px solid rgba(239, 68, 68, 0.45);
-  animation: neon-pulse 2s ease-in-out infinite;
+.neon-moving-stroke {
+  stroke-dasharray: 120 400; /* length of neon dash, gap size */
+  animation: move-stroke 7s linear infinite;
+  filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.8));
 }

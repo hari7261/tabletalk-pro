@@ -196,23 +196,38 @@ export function CustomerShell({ children }: { children: ReactNode }) {
 
       {count > 0 && pathname !== "/cart" && pathname !== "/checkout" && (
         <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md px-1">
-          <Link
-            href="/cart"
-            className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md p-1.5 pl-4.5 text-slate-800 premium-neon-pulse-card hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="grid size-8 place-items-center rounded-full bg-primary/10">
-                <ShoppingBag className="size-4 text-primary animate-bounce" />
+          <div className="relative w-full">
+            {/* SVG Glowing Moving Neon Border */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-10" fill="none">
+              <rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                rx="9999"
+                className="neon-moving-stroke text-primary"
+                strokeWidth="1.5"
+                stroke="currentColor"
+              />
+            </svg>
+            <Link
+              href="/cart"
+              className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md p-1.5 pl-4.5 pr-1.5 text-slate-800 border border-slate-100/50 shadow-[0_12px_30px_rgba(0,0,0,0.06)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 w-full animate-in fade-in slide-in-from-bottom-4 duration-500"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="grid size-8 place-items-center rounded-full bg-primary/10">
+                  <ShoppingBag className="size-4 text-primary animate-bounce" />
+                </div>
+                <span className="text-xs sm:text-sm font-bold text-slate-800">
+                  {count} item{count > 1 ? "s" : ""} · <span className="text-primary font-extrabold">{inr(total)}</span>
+                </span>
               </div>
-              <span className="text-xs sm:text-sm font-bold text-slate-800">
-                {count} item{count > 1 ? "s" : ""} · <span className="text-primary font-extrabold">{inr(total)}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white shadow-[0_4px_12px_rgba(229,57,53,0.2)] hover:bg-primary/95 transition-all duration-300">
-              <span>View cart</span>
-              <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
-            </div>
-          </Link>
+              <div className="flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white shadow-[0_4px_12px_rgba(229,57,53,0.2)] hover:bg-primary/95 transition-all duration-300">
+                <span>View cart</span>
+                <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
+              </div>
+            </Link>
+          </div>
         </div>
       )}
 
