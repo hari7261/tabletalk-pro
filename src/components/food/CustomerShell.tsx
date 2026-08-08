@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Heart, Receipt, ShoppingBag, UtensilsCrossed, User } from "lucide-react";
-import React, { ReactNode, useState, useRef, useEffect } from "react";
+import React, { ReactNode, useState, useRef, useEffect, useId } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import {
   motion,
@@ -11,6 +11,8 @@ import {
   useMotionValue,
   useSpring,
   useTransform,
+  animate,
+  useMotionTemplate,
 } from "motion/react";
 import type { MotionProps } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -170,6 +172,90 @@ const AppleDockIcon = ({
 
 AppleDockIcon.displayName = "AppleDockIcon";
 
+// ─── Aceternity-style Moving Border ──────────────────────────────────────────
+function MovingBorderPill({ children, className }: { children: React.ReactNode; className?: string }) {
+  const pathRef = useRef<SVGRectElement>(null);
+  const progress = useMotionValue<number>(0);
+
+  useEffect(() => {
+    const controls = animate(progress, 1, {
+      duration: 4,
+      repeat: Infinity,
+      ease: "linear",
+    });
+    return () => controls.stop();
+  }, [progress]);
+
+  // X/Y of the glowing dot along the path perimeter
+  const x = useTransform(progress, (p) => {
+    const el = pathRef.current;
+    if (!el) return 0;
+    const len = el.getTotalLength();
+    const pt = el.getPointAtLength(p * len);
+    return pt.x;
+  });
+  const y = useTransform(progress, (p) => {
+    const el = pathRef.current;
+    if (!el) return 0;
+    const len = el.getTotalLength();
+    const pt = el.getPointAtLength(p * len);
+    return pt.y;
+  });
+  const transform = useMotionTemplate`translateX(${x}px) translateY(${y}px) translateX(-50%) translateY(-50%)`;
+
+  return (
+    <div className={cn("relative w-full", className)}>
+      {/* Static faint base border */}
+      <svg
+        className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        fill="none"
+      >
+        {/* Base border track */}
+        <rect
+          x="1"
+          y="1"
+          width="calc(100% - 2px)"
+          height="calc(100% - 2px)"
+          rx="9999"
+          stroke="rgba(239,68,68,0.15)"
+          strokeWidth="1.5"
+        />
+        {/* Hidden path for measuring, same shape */}
+        <rect
+          ref={pathRef}
+          x="1"
+          y="1"
+          width="calc(100% - 2px)"
+          height="calc(100% - 2px)"
+          rx="9999"
+          stroke="transparent"
+          fill="none"
+        />
+      </svg>
+
+      {/* Moving glowing dot */}
+      <motion.div
+        style={{ transform }}
+        className="absolute z-20 pointer-events-none"
+      >
+        <div
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: "50%",
+            background:
+              "radial-gradient(circle at center, rgba(239,68,68,1) 0%, rgba(239,68,68,0.4) 50%, transparent 70%)",
+            filter: "blur(3px)",
+          }}
+        />
+      </motion.div>
+
+      {/* Card content */}
+      {children}
+    </div>
+  );
+}
+
 export function CustomerShell({ children }: { children: ReactNode }) {
   const { count, total } = useCart();
   const pathname = usePathname();
@@ -196,31 +282,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
 
       {count > 0 && pathname !== "/cart" && pathname !== "/checkout" && (
         <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md px-1">
-          <div className="relative w-full">
-            {/* SVG Glowing Moving Neon Border */}
-            <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-10" fill="none">
-              {/* Faint static base border */}
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                rx="9999"
-                stroke="rgba(229, 57, 53, 0.12)"
-                strokeWidth="1.5"
-              />
-              {/* Moving neon stroke border */}
-              <rect
-                x="0"
-                y="0"
-                width="100%"
-                height="100%"
-                rx="9999"
-                className="neon-moving-stroke text-primary"
-                strokeWidth="1.5"
-                stroke="currentColor"
-              />
-            </svg>
+          <MovingBorderPill>
             <Link
               href="/cart"
               className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md p-1.5 pl-4.5 pr-1.5 text-slate-800 shadow-[0_12px_30px_rgba(0,0,0,0.06)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 w-full animate-in fade-in slide-in-from-bottom-4 duration-500"
@@ -238,7 +300,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                 <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
               </div>
             </Link>
-          </div>
+          </MovingBorderPill>
         </div>
       )}
 
