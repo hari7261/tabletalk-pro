@@ -9,6 +9,12 @@ const nextConfig = {
       },
     ],
   },
+  allowedDevOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000'],
+  experimental: {
+    serverActions: {
+      allowedOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000'],
+    },
+  },
 };
 
 export default nextConfig;
