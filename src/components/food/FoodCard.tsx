@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, Plus, Star, Timer } from "lucide-react";
+import { Heart, Plus, Minus, Star, Timer } from "lucide-react";
 import { toast } from "sonner";
 
 import { VegDot } from "./VegDot";
@@ -9,8 +9,9 @@ import { useCart } from "@/lib/cart-store";
 import { inr, type MenuItem } from "@/lib/menu-data";
 
 export function FoodCard({ item }: { item: MenuItem }) {
-  const { add, favorites, toggleFavorite } = useCart();
+  const { add, lines, setQty, favorites, toggleFavorite } = useCart();
   const liked = favorites.includes(item.id);
+  const cartItem = lines.find((l) => l.itemId === item.id);
 
   return (
     <article className="surface-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
@@ -67,17 +68,46 @@ export function FoodCard({ item }: { item: MenuItem }) {
         </div>
         <div className="flex items-center justify-between pt-1">
           <span className="text-lg font-semibold">{inr(item.price)}</span>
-          <button
-            type="button"
-            onClick={() => {
-              add(item);
-              toast.success(`${item.name} added`, { description: "Table T-14" });
-            }}
-            className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
-          >
-            <Plus className="size-4" />
-            Add
-          </button>
+          {cartItem ? (
+            <div className="flex items-center gap-2 bg-primary/10 rounded-full p-1 border border-primary/20 transition-all duration-300">
+              <button
+                type="button"
+                onClick={() => {
+                  setQty(cartItem.key, cartItem.qty - 1);
+                  if (cartItem.qty - 1 === 0) {
+                    toast.success(`Removed ${item.name} from cart`);
+                  }
+                }}
+                className="press grid size-7 place-items-center rounded-full bg-white dark:bg-slate-900 text-primary shadow-[0_2px_4px_rgba(0,0,0,0.06)] hover:bg-slate-50 active:scale-90 transition-all"
+                aria-label="Decrease quantity"
+              >
+                <Minus className="size-3.5" />
+              </button>
+              <span className="w-5 text-center text-sm font-bold text-primary select-none">{cartItem.qty}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setQty(cartItem.key, cartItem.qty + 1);
+                }}
+                className="press grid size-7 place-items-center rounded-full bg-primary text-white shadow-[0_2px_4px_rgba(229,57,53,0.15)] hover:bg-primary/95 active:scale-90 transition-all"
+                aria-label="Increase quantity"
+              >
+                <Plus className="size-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                add(item);
+                toast.success(`${item.name} added`, { description: "Table T-14" });
+              }}
+              className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:scale-[1.03] active:scale-[0.97] transition-all"
+            >
+              <Plus className="size-4" />
+              Add
+            </button>
+          )}
         </div>
       </div>
     </article>
