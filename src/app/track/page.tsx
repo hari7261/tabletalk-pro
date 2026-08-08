@@ -218,7 +218,7 @@ function TrackContent() {
                       Live
                     </span>
                   )}
-                  {done && i < step && (
+                  {((done && i < step) || (active && step === stages.length - 1)) && (
                     <Check className="ml-auto size-4 shrink-0 self-center text-success" />
                   )}
                 </li>
