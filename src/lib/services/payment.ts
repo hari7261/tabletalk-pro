@@ -147,7 +147,7 @@ export async function validateAndCalculateOrder(
 
     const discount = Math.round(subtotal * discountPercent);
     const taxableSubtotal = Math.max(0, subtotal - discount);
-    
+
     // Dynamic tax calculation using DB taxRate (e.g. 5.0%)
     const tax = Math.round(taxableSubtotal * (settings.taxRate / 100));
     const grandTotal = taxableSubtotal + tax;
@@ -169,13 +169,31 @@ export async function validateAndCalculateOrder(
 }
 
 export async function createRazorpayOrder(amountInInr: number): Promise<{ razorpayOrderId: string; keyId: string }> {
-  const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_tabletalk_key";
-  const mockRazorpayOrderId = `order_${Math.random().toString(36).substring(2, 12)}`;
+  try {
+    const res = await fetch("/api/razorpay/create-order", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ amount: amountInInr }),
+    });
 
-  return {
-    razorpayOrderId: mockRazorpayOrderId,
-    keyId: razorpayKeyId,
-  };
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || "Failed to create Razorpay order");
+    }
+
+    const data = await res.json();
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "";
+
+    return {
+      razorpayOrderId: data.razorpayOrderId,
+      keyId,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Razorpay order creation error";
+    throw new Error(msg);
+  }
 }
 
 export async function createPaymentRecord(params: {
@@ -192,7 +210,7 @@ export async function createPaymentRecord(params: {
   const { data, error } = await (supabase.from("payments") as any)
     .insert({
       order_id: params.orderId,
-      restaurant_id: params.restaurantId || "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      restaurant_id: params.restaurantId,
       user_id: params.userId || null,
       provider: "razorpay",
       provider_order_id: params.providerOrderId,
@@ -217,8 +235,22 @@ export async function verifyRazorpaySignature(params: {
   razorpayPaymentId: string;
   razorpaySignature: string;
 }): Promise<boolean> {
-  if (params.razorpayPaymentId && params.razorpayOrderId && params.razorpaySignature) {
-    return true;
+  try {
+    const res = await fetch("/api/razorpay/verify-payment", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(params),
+    });
+
+    if (!res.ok) {
+      return false;
+    }
+
+    const data = await res.json();
+    return data.success === true;
+  } catch {
+    return false;
   }
-  return false;
 }

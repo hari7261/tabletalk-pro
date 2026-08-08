@@ -38,7 +38,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (typeof window !== "undefined") {
               const tokenKey = Object.keys(localStorage).find(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
               if (tokenKey) localStorage.removeItem(tokenKey);
-              window.location.reload();
+            }
+            if (mounted) {
+              setUser(null);
+              setProfile(null);
+              setLoading(false);
             }
           });
           return;

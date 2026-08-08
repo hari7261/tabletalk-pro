@@ -21,6 +21,24 @@ const methods = [
   { id: "wallet", label: "Wallets", hint: "Paytm, Amazon Pay", icon: Wallet },
 ];
 
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+    if ((window as any).Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
+
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const mode = (searchParams.get("mode") as "online" | "counter") || "online";
@@ -62,9 +80,10 @@ function CheckoutContent() {
     }
   }, [lines, coupon]);
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (overrideUser?: any) => {
+    const activeUser = overrideUser || user;
     // 1. Auth Check (Mandatory before order placement)
-    if (!user) {
+    if (!activeUser) {
       toast.info("Please login or register to complete your order", {
         description: "Your cart items will be preserved.",
       });
@@ -86,29 +105,89 @@ function CheckoutContent() {
       let razorpayOrderId: string | undefined;
       let razorpayPaymentId: string | undefined;
 
-      // 3. Razorpay Order Creation (if online mode)
+      // 3. Razorpay Order Creation & Checkout (if online mode)
       if (mode === "online") {
+        const loaded = await loadRazorpayScript();
+        if (!loaded) {
+          setBusy(false);
+          toast.error("Failed to load Razorpay SDK", {
+            description: "Please check your internet connection and try again.",
+          });
+          return;
+        }
+
         const rzp = await createRazorpayOrder(calc.grandTotal);
-        razorpayOrderId = rzp.razorpayOrderId;
-        razorpayPaymentId = `pay_${Math.random().toString(36).substring(2, 12)}`;
+
+        const paymentResult = await new Promise<{ success: boolean; paymentId?: string; signature?: string; error?: string }>((resolve) => {
+          const options = {
+            key: rzp.keyId,
+            amount: Math.round(calc.grandTotal * 100),
+            currency: calc.currency || "INR",
+            name: "Saffron & Co.",
+            description: `Order at Table ${restaurant.table}`,
+            order_id: rzp.razorpayOrderId,
+            prefill: {
+              name: activeUser?.user_metadata?.name || "",
+              email: activeUser?.email || "",
+              contact: activeUser?.user_metadata?.phone || "",
+            },
+            theme: {
+              color: "#E53935",
+            },
+            handler: function (response: any) {
+              resolve({
+                success: true,
+                paymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+              });
+            },
+            modal: {
+              ondismiss: function () {
+                resolve({ success: false, error: "Payment cancelled by user." });
+              },
+            },
+          };
+
+          const rzpInstance = new (window as any).Razorpay(options);
+          
+          rzpInstance.on("payment.failed", function (response: any) {
+            resolve({
+              success: false,
+              error: response.error?.description || "Payment transaction failed.",
+            });
+          });
+
+          rzpInstance.open();
+        });
+
+        if (!paymentResult.success) {
+          setBusy(false);
+          toast.error("Payment failed", { description: paymentResult.error });
+          return;
+        }
 
         const verified = await verifyRazorpaySignature({
-          razorpayOrderId,
-          razorpayPaymentId,
-          razorpaySignature: "mock_verified_signature",
+          razorpayOrderId: rzp.razorpayOrderId,
+          razorpayPaymentId: paymentResult.paymentId!,
+          razorpaySignature: paymentResult.signature!,
         });
 
         if (!verified) {
           setBusy(false);
-          toast.error("Payment verification failed");
+          toast.error("Payment verification failed", {
+            description: "Signature verification failed. Please contact support.",
+          });
           return;
         }
+
+        razorpayOrderId = rzp.razorpayOrderId;
+        razorpayPaymentId = paymentResult.paymentId;
       }
 
       // 4. Create Order in Supabase Database with Idempotency Token
       const orderRes = await createSupabaseOrder({
         table: restaurant.table,
-        customerId: user.id,
+        customerId: activeUser.id,
         items: lines.map((l) => ({
           itemId: l.itemId,
           name: l.itemTitle || "Ordered Item",
@@ -208,9 +287,9 @@ function CheckoutContent() {
         <AuthModal
           isOpen={showAuthModal}
           onClose={() => setShowAuthModal(false)}
-          onSuccess={() => {
+          onSuccess={(loggedInUser) => {
             setShowAuthModal(false);
-            handlePlaceOrder();
+            handlePlaceOrder(loggedInUser);
           }}
         />
       </div>

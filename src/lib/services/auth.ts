@@ -24,10 +24,39 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
       if (error && (error.status === 401 || error.status === 403 || String(error.code) === "PGRST301")) {
         await supabase.auth.signOut();
         if (typeof window !== "undefined") {
-          localStorage.removeItem("sb-tonjcillqwiuqmwtssad-auth-token");
-          window.location.reload();
+          const tokenKey = Object.keys(localStorage).find(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
+          if (tokenKey) localStorage.removeItem(tokenKey);
         }
       }
+
+      // If the query succeeded (no error) but the profile row doesn't exist,
+      // dynamically create (self-heal) the profile row to avoid foreign key violations.
+      if (!error && !data) {
+        const fallbackProfile = {
+          id: user.id,
+          name: user.user_metadata?.name || user.email?.split("@")[0] || "Dine-in Guest",
+          email: user.email || "",
+          phone: user.user_metadata?.phone || null,
+          loyalty_points: 100,
+        };
+
+        const { data: newProfile, error: insertError } = await (supabase.from("customer_profiles") as any)
+          .insert(fallbackProfile)
+          .select()
+          .maybeSingle();
+
+        if (!insertError && newProfile) {
+          return {
+            id: newProfile.id,
+            name: newProfile.name,
+            email: newProfile.email,
+            phone: newProfile.phone || undefined,
+            avatar_url: newProfile.avatar_url || undefined,
+            loyalty_points: newProfile.loyalty_points || 100,
+          };
+        }
+      }
+
       return {
         id: user.id,
         name: user.user_metadata?.name || user.email?.split("@")[0] || "Dine-in Guest",
@@ -69,7 +98,7 @@ export async function signUpCustomer(params: { name: string; email: string; phon
   }
 }
 
-export async function verifyCustomerOtp(email: string, token: string): Promise<{ success: boolean; error?: string }> {
+export async function verifyCustomerOtp(email: string, token: string): Promise<{ success: boolean; user?: any; error?: string }> {
   try {
     const { data, error } = await supabase.auth.verifyOtp({
       email,
@@ -89,7 +118,7 @@ export async function verifyCustomerOtp(email: string, token: string): Promise<{
       });
     }
 
-    return { success: true };
+    return { success: true, user: data?.user };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "OTP verification failed";
     return { success: false, error: msg };

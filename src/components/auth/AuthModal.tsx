@@ -21,7 +21,7 @@ import { sendOtp, signUpCustomer, verifyCustomerOtp } from "@/lib/services/auth"
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (user?: any) => void;
 }
 
 type AuthStep = "register" | "login" | "otp";
@@ -175,7 +175,7 @@ export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
 
     toast.success("You're in! 🎉");
     resetForm();
-    onSuccess();
+    onSuccess(res.user);
   };
 
   // ── Resend OTP ──
