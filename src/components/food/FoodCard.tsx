@@ -1,4 +1,6 @@
-import { Link } from "@tanstack/react-router";
+"use client";
+
+import Link from "next/link";
 import { Heart, Plus, Star, Timer } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,7 +14,7 @@ export function FoodCard({ item }: { item: MenuItem }) {
 
   return (
     <article className="surface-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
-      <Link to="/item/$itemId" params={{ itemId: item.id }} className="block">
+      <Link href={`/item/${item.id}`} className="block">
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
             src={item.image}
@@ -69,7 +71,7 @@ export function FoodCard({ item }: { item: MenuItem }) {
             type="button"
             onClick={() => {
               add(item);
-              toast.success(`${item.name} added`, { description: "Table " + "T-14" });
+              toast.success(`${item.name} added`, { description: "Table T-14" });
             }}
             className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
           >

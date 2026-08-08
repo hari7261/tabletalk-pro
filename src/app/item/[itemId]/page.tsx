@@ -1,0 +1,217 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ChevronLeft, Heart, Minus, Plus, Star, Timer } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { CustomerShell } from "@/components/food/CustomerShell";
+import { FoodCard } from "@/components/food/FoodCard";
+import { VegDot } from "@/components/food/VegDot";
+import { useCart } from "@/lib/cart-store";
+import { customizations, inr, type MenuItem } from "@/lib/menu-data";
+import { fetchMenuItems } from "@/lib/services/menu";
+
+export default function ItemPage() {
+  const params = useParams();
+  const itemId = params.itemId as string;
+  const router = useRouter();
+
+  const [item, setItem] = useState<MenuItem | null>(null);
+  const [allItems, setAllItems] = useState<MenuItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const { add, favorites, toggleFavorite } = useCart();
+  const [qty, setQty] = useState(1);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchMenuItems().then((items) => {
+      setAllItems(items);
+      const matched = items.find((m) => m.id === itemId);
+      setItem(matched || null);
+      setLoading(false);
+    });
+  }, [itemId]);
+
+  if (loading) {
+    return (
+      <CustomerShell>
+        <div className="grid min-h-screen place-items-center px-6 text-center">
+          <p className="text-sm font-semibold text-muted-foreground animate-pulse">Loading dish details...</p>
+        </div>
+      </CustomerShell>
+    );
+  }
+
+  if (!item) {
+    return (
+      <CustomerShell>
+        <div className="grid min-h-screen place-items-center px-6 text-center">
+          <div>
+            <h1 className="text-2xl font-bold">Dish not found</h1>
+            <Link href="/menu" className="mt-4 inline-block text-primary underline">
+              Back to menu
+            </Link>
+          </div>
+        </div>
+      </CustomerShell>
+    );
+  }
+
+  const chosen = customizations.filter((c) => selected.includes(c.id));
+  const unit = item.price + chosen.reduce((s, c) => s + c.price, 0);
+  const liked = favorites.includes(item.id);
+  const recommended = allItems.filter((m) => m.id !== item.id).slice(0, 3);
+
+  return (
+    <CustomerShell>
+      <div className="relative">
+        <img
+          src={item.image}
+          alt={item.name}
+          width={800}
+          height={800}
+          className="h-80 w-full object-cover sm:h-[26rem]"
+        />
+        <Link
+          href="/menu"
+          className="press glass-panel absolute left-4 top-4 grid size-10 place-items-center rounded-full"
+          aria-label="Back to menu"
+        >
+          <ChevronLeft className="size-5" />
+        </Link>
+        <button
+          type="button"
+          aria-label="Toggle favorite"
+          onClick={() => toggleFavorite(item.id)}
+          className="press glass-panel absolute right-4 top-4 grid size-10 place-items-center rounded-full"
+        >
+          <Heart className={`size-5 ${liked ? "fill-primary text-primary" : ""}`} />
+        </button>
+      </div>
+
+      <div className="relative mx-auto -mt-8 max-w-3xl rounded-t-[2.5rem] bg-background px-4 pt-6 pb-28">
+        <div className="flex items-start gap-3">
+          <VegDot veg={item.veg} />
+          <div className="flex-1">
+            <h1 className="text-2xl font-bold">{item.name}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+          </div>
+          <span className="text-xl font-semibold">{inr(item.price)}</span>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2 text-xs">
+          <Pill>
+            <Star className="size-3.5 fill-accent text-accent" /> {item.rating} ({item.reviews})
+          </Pill>
+          <Pill>
+            <Timer className="size-3.5" /> {item.prepTime} min
+          </Pill>
+          <Pill>{item.nutrition.calories} kcal</Pill>
+          <Pill>{item.veg ? "Pure veg" : "Contains meat"}</Pill>
+        </div>
+
+        <Section title="Ingredients">
+          <div className="flex flex-wrap gap-2">
+            {item.ingredients.map((ing: string) => (
+              <span key={ing} className="rounded-full bg-surface px-3 py-1.5 text-sm text-muted-foreground">
+                {ing}
+              </span>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Nutrition">
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              ["Calories", `${item.nutrition.calories}`],
+              ["Protein", `${item.nutrition.protein}g`],
+              ["Carbs", `${item.nutrition.carbs}g`],
+              ["Fat", `${item.nutrition.fat}g`],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-surface p-3 text-center">
+                <p className="text-sm font-semibold">{value}</p>
+                <p className="text-[11px] text-muted-foreground">{label}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section title="Customise">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {customizations.map((c) => {
+              const on = selected.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() =>
+                    setSelected((prev) => (on ? prev.filter((s) => s !== c.id) : [...prev, c.id]))
+                  }
+                  className={`press flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition-colors ${
+                    on ? "border-primary bg-surface-warm" : "border-border bg-card"
+                  }`}
+                >
+                  <span className="font-medium">{c.label}</span>
+                  <span className="text-muted-foreground">{c.price ? `+${inr(c.price)}` : "Free"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+
+        <Section title="Goes well with">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {recommended.map((r) => (
+              <FoodCard key={r.id} item={r} />
+            ))}
+          </div>
+        </Section>
+      </div>
+
+      <div className="glass-panel fixed inset-x-0 bottom-16 z-40 border-t px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center gap-3">
+          <div className="flex items-center gap-3 rounded-full border border-border bg-card px-3 py-2">
+            <button type="button" aria-label="Decrease" onClick={() => setQty((q) => Math.max(1, q - 1))}>
+              <Minus className="size-4" />
+            </button>
+            <span className="w-5 text-center text-sm font-semibold">{qty}</span>
+            <button type="button" aria-label="Increase" onClick={() => setQty((q) => q + 1)}>
+              <Plus className="size-4" />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              add(item, qty, chosen);
+              toast.success(`${qty} × ${item.name} added to cart`);
+              router.push("/cart");
+            }}
+            className="press flex-1 rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
+          >
+            Add to cart · {inr(unit * qty)}
+          </button>
+        </div>
+      </div>
+    </CustomerShell>
+  );
+}
+
+function Pill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 font-medium text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-7">
+      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}

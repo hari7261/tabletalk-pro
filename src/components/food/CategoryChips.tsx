@@ -1,29 +1,34 @@
-import { categories } from "@/lib/menu-data";
+import type { Category } from "@/lib/menu-data";
 
-export function CategoryChips({
-  active,
-  onChange,
-}: {
-  active: string;
-  onChange: (id: string) => void;
-}) {
+interface CategoryChipsProps {
+  categories: Category[];
+  activeCategory: string;
+  onSelectCategory: (id: string) => void;
+}
+
+export function CategoryChips({ categories, activeCategory, onSelectCategory }: CategoryChipsProps) {
+  if (categories.length === 0) return null;
+
   return (
-    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      {categories.map((c) => (
-        <button
-          key={c.id}
-          type="button"
-          onClick={() => onChange(c.id)}
-          className={`press shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-            active === c.id
-              ? "border-primary bg-primary text-primary-foreground shadow-[var(--shadow-soft)]"
-              : "border-border bg-card text-muted-foreground hover:border-secondary"
-          }`}
-        >
-          <span className="mr-1.5">{c.emoji}</span>
-          {c.label}
-        </button>
-      ))}
+    <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-2">
+      {categories.map((c) => {
+        const active = activeCategory === c.id;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onSelectCategory(c.id)}
+            className={`press flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-all ${
+              active
+                ? "gradient-warm text-primary-foreground shadow-warm"
+                : "surface-card text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span>{c.emoji}</span>
+            <span>{c.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

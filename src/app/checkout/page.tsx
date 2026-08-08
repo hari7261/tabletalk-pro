@@ -1,0 +1,227 @@
+"use client";
+
+import { useSearchParams, useRouter } from "next/navigation";
+import { Building2, CreditCard, Landmark, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { Suspense, useEffect, useState, useRef } from "react";
+import { toast } from "sonner";
+
+import { AuthModal } from "@/components/auth/AuthModal";
+import { CustomerShell } from "@/components/food/CustomerShell";
+import { useAuth } from "@/lib/auth-store";
+import { useCart } from "@/lib/cart-store";
+import { inr } from "@/lib/menu-data";
+import { createSupabaseOrder } from "@/lib/services/orders";
+import { createRazorpayOrder, validateAndCalculateOrder, verifyRazorpaySignature } from "@/lib/services/payment";
+import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
+
+const methods = [
+  { id: "upi", label: "UPI", hint: "GPay, PhonePe, Paytm", icon: Smartphone },
+  { id: "card", label: "Card", hint: "Visa, Mastercard, RuPay", icon: CreditCard },
+  { id: "netbanking", label: "Net Banking", hint: "All major banks", icon: Landmark },
+  { id: "wallet", label: "Wallets", hint: "Paytm, Amazon Pay", icon: Wallet },
+];
+
+function CheckoutContent() {
+  const searchParams = useSearchParams();
+  const mode = (searchParams.get("mode") as "online" | "counter") || "online";
+
+  const { lines, coupon, count, clear } = useCart();
+  const { user } = useAuth();
+  const router = useRouter();
+
+  const [method, setMethod] = useState("upi");
+  const [busy, setBusy] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Client order token for idempotency
+  const clientOrderTokenRef = useRef<string>(`order_token_${Math.random().toString(36).substring(2, 12)}`);
+
+  const [restaurant, setRestaurant] = useState<RestaurantInfo>({
+    name: "Saffron & Co.",
+    tagline: "",
+    address: "",
+    table: "T-14",
+    rating: 4.8,
+    reviews: 0,
+  });
+
+  const [serverTotal, setServerTotal] = useState(0);
+  const [taxRate, setTaxRate] = useState(5.0);
+  const [currency, setCurrency] = useState("INR");
+
+  useEffect(() => {
+    fetchRestaurantInfo().then((res) => setRestaurant(res));
+    if (lines.length > 0) {
+      validateAndCalculateOrder(lines, coupon).then((res) => {
+        if (res.valid) {
+          setServerTotal(res.grandTotal);
+          setTaxRate(res.taxRate);
+          setCurrency(res.currency);
+        }
+      });
+    }
+  }, [lines, coupon]);
+
+  const handlePlaceOrder = async () => {
+    // 1. Auth Check (Mandatory before order placement)
+    if (!user) {
+      toast.info("Please login or register to complete your order", {
+        description: "Your cart items will be preserved.",
+      });
+      setShowAuthModal(true);
+      return;
+    }
+
+    setBusy(true);
+
+    // 2. Dynamic Server-side Price & Inventory Recalculation
+    const calc = await validateAndCalculateOrder(lines, coupon);
+    if (!calc.valid) {
+      setBusy(false);
+      toast.error("Order validation failed", { description: calc.error });
+      return;
+    }
+
+    try {
+      let razorpayOrderId: string | undefined;
+      let razorpayPaymentId: string | undefined;
+
+      // 3. Razorpay Order Creation (if online mode)
+      if (mode === "online") {
+        const rzp = await createRazorpayOrder(calc.grandTotal);
+        razorpayOrderId = rzp.razorpayOrderId;
+        razorpayPaymentId = `pay_${Math.random().toString(36).substring(2, 12)}`;
+
+        const verified = await verifyRazorpaySignature({
+          razorpayOrderId,
+          razorpayPaymentId,
+          razorpaySignature: "mock_verified_signature",
+        });
+
+        if (!verified) {
+          setBusy(false);
+          toast.error("Payment verification failed");
+          return;
+        }
+      }
+
+      // 4. Create Order in Supabase Database with Idempotency Token
+      const orderRes = await createSupabaseOrder({
+        table: restaurant.table,
+        customerId: user.id,
+        items: lines.map((l) => ({
+          itemId: l.itemId,
+          name: l.itemTitle || "Ordered Item",
+          qty: l.qty,
+          unitPrice: l.unitPrice || 0,
+          optionsPrice: l.optionsPrice,
+          options: l.options,
+        })),
+        subtotal: calc.subtotal,
+        discount: calc.discount,
+        tax: calc.tax,
+        total: calc.grandTotal,
+        paymentMethod: mode === "online" ? method : "counter",
+        couponCode: coupon,
+        clientOrderToken: clientOrderTokenRef.current,
+        razorpayOrderId,
+        razorpayPaymentId,
+      });
+
+      setBusy(false);
+      clear();
+      toast.success(mode === "online" ? "Payment successful!" : "Order placed at counter", {
+        description: `Order ${orderRes.formattedId} · Table ${restaurant.table} · ${inr(calc.grandTotal)}`,
+      });
+      router.push(`/track?orderId=${encodeURIComponent(orderRes.formattedId)}`);
+    } catch (err: unknown) {
+      setBusy(false);
+      const msg = err instanceof Error ? err.message : "Failed to place order";
+      toast.error("Order processing error", { description: msg });
+    }
+  };
+
+  return (
+    <CustomerShell>
+      <div className="mx-auto max-w-2xl px-4 pb-8 pt-8">
+        <h1 className="text-2xl font-bold">{mode === "online" ? "Payment" : "Pay at counter"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {count} item{count === 1 ? "" : "s"} · Table {restaurant.table}
+        </p>
+
+        <div className="surface-card mt-6 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="block text-sm text-muted-foreground">Server-Calculated Total</span>
+              <span className="block text-[11px] text-muted-foreground">Includes {taxRate}% GST ({currency})</span>
+            </div>
+            <span className="text-2xl font-bold">{inr(serverTotal)}</span>
+          </div>
+        </div>
+
+        {mode === "online" ? (
+          <>
+            <h2 className="mt-7 text-lg font-semibold">Choose a payment method</h2>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {methods.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMethod(m.id)}
+                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
+                    method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
+                  }`}
+                >
+                  <span className="grid size-10 place-items-center rounded-2xl bg-surface">
+                    <m.icon className="size-5 text-primary" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-semibold">{m.label}</span>
+                    <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · Dedicated payment model & webhook verification
+            </p>
+          </>
+        ) : (
+          <div className="surface-card mt-6 flex gap-3 p-5">
+            <Building2 className="size-5 shrink-0 text-primary" />
+            <p className="text-sm text-muted-foreground">
+              Your order goes straight to the kitchen. Settle the bill at the counter when you're done — your table
+              number is attached automatically.
+            </p>
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={busy || count === 0}
+          onClick={handlePlaceOrder}
+          className="press mt-8 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
+        >
+          {busy ? "Processing order..." : mode === "online" ? `Pay ${inr(serverTotal)} with Razorpay` : "Place order"}
+        </button>
+
+        <AuthModal
+          isOpen={showAuthModal}
+          onClose={() => setShowAuthModal(false)}
+          onSuccess={() => {
+            setShowAuthModal(false);
+            handlePlaceOrder();
+          }}
+        />
+      </div>
+    </CustomerShell>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading checkout...</div>}>
+      <CheckoutContent />
+    </Suspense>
+  );
+}

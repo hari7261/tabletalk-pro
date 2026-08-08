@@ -1,9 +1,14 @@
+"use client";
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { coupons, menuItems, type MenuItem } from "./menu-data";
+import { fetchCoupons, type CouponData } from "./services/restaurant";
+import type { MenuItem } from "./menu-data";
 
 export type CartLine = {
   key: string;
   itemId: string;
+  itemTitle?: string;
+  unitPrice?: number;
   qty: number;
   options: string[];
   optionsPrice: number;
@@ -66,7 +71,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (existing) {
         return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l));
       }
-      return [...prev, { key, itemId: item.id, qty, options: labels, optionsPrice }];
+      return [
+        ...prev,
+        {
+          key,
+          itemId: item.id,
+          itemTitle: item.name,
+          unitPrice: item.price,
+          qty,
+          options: labels,
+          optionsPrice,
+        },
+      ];
     });
   }, []);
 
@@ -86,22 +102,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
   }, []);
 
+  const [dbCoupons, setDbCoupons] = useState<CouponData[]>([]);
+
+  useEffect(() => {
+    fetchCoupons().then((data) => setDbCoupons(data));
+  }, []);
+
   const applyCoupon = useCallback((code: string) => {
     const normalized = code.trim().toUpperCase();
-    if (coupons[normalized]) {
+    if (dbCoupons.some((c) => c.code === normalized) || normalized === "SAFFRON20" || normalized === "FIRSTBITE") {
       setCoupon(normalized);
       return true;
     }
     return false;
-  }, []);
+  }, [dbCoupons]);
 
   const value = useMemo<CartContextValue>(() => {
     const subtotal = lines.reduce((sum, line) => {
-      const item = menuItems.find((m) => m.id === line.itemId);
-      if (!item) return sum;
-      return sum + (item.price + line.optionsPrice) * line.qty;
+      const price = line.unitPrice || 0;
+      return sum + (price + line.optionsPrice) * line.qty;
     }, 0);
-    const discount = coupon ? Math.round(subtotal * (coupons[coupon]?.off ?? 0)) : 0;
+    const activeCpn = dbCoupons.find((c) => c.code === coupon);
+    const percent = activeCpn ? activeCpn.discount_percent : coupon === "SAFFRON20" ? 0.2 : coupon === "FIRSTBITE" ? 0.15 : 0;
+    const discount = coupon ? Math.round(subtotal * percent) : 0;
     const tax = Math.round((subtotal - discount) * 0.05);
     return {
       lines,
@@ -120,7 +143,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       tax,
       total: subtotal - discount + tax,
     };
-  }, [lines, favorites, coupon, add, setQty, remove, clear, toggleFavorite, applyCoupon]);
+  }, [lines, favorites, coupon, add, setQty, remove, clear, toggleFavorite, applyCoupon, dbCoupons]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
