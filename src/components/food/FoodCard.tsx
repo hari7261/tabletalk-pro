@@ -15,7 +15,7 @@ export function FoodCard({ item }: { item: MenuItem }) {
 
   return (
     <article className="surface-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
-      <Link href={`/item/${item.id}`} className="block">
+      <Link href={`/item/${item.id}`} className="block group/link">
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
             src={item.image}
@@ -38,34 +38,37 @@ export function FoodCard({ item }: { item: MenuItem }) {
             )}
           </div>
         </div>
+
+        <div className="space-y-2.5 p-4 pb-0">
+          <div className="flex items-center gap-2">
+            <VegDot veg={item.veg} />
+            <h3 className="flex-1 truncate text-base font-semibold group-hover/link:text-primary transition-colors">{item.name}</h3>
+          </div>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <Star className="size-3.5 fill-accent text-accent" />
+              {item.rating}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Timer className="size-3.5" />
+              {item.prepTime} min
+            </span>
+            <span>{item.reviews} reviews</span>
+          </div>
+        </div>
       </Link>
 
       <button
         type="button"
         aria-label={liked ? "Remove from favorites" : "Add to favorites"}
         onClick={() => toggleFavorite(item.id)}
-        className="press glass-panel absolute right-3 top-3 grid size-9 place-items-center rounded-full"
+        className="press glass-panel absolute right-3 top-3 grid size-9 place-items-center rounded-full z-10"
       >
         <Heart className={`size-4 ${liked ? "fill-primary text-primary" : "text-muted-foreground"}`} />
       </button>
 
-      <div className="space-y-2.5 p-4">
-        <div className="flex items-center gap-2">
-          <VegDot veg={item.veg} />
-          <h3 className="flex-1 truncate text-base font-semibold">{item.name}</h3>
-        </div>
-        <p className="line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1 font-medium text-foreground">
-            <Star className="size-3.5 fill-accent text-accent" />
-            {item.rating}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Timer className="size-3.5" />
-            {item.prepTime} min
-          </span>
-          <span>{item.reviews} reviews</span>
-        </div>
+      <div className="p-4 pt-2">
         <div className="flex items-center justify-between pt-1">
           <span className="text-lg font-semibold">{inr(item.price)}</span>
           {cartItem ? (

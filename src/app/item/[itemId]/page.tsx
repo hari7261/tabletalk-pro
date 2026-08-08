@@ -171,7 +171,7 @@ export default function ItemPage() {
         </Section>
       </div>
 
-      <div className="glass-panel fixed inset-x-0 bottom-16 z-40 border-t px-4 py-3">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-100 bg-white/95 dark:bg-white/95 backdrop-blur-md px-4 pt-3 pb-6">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <div className="flex items-center gap-3 rounded-full border border-border bg-card px-3 py-2">
             <button type="button" aria-label="Decrease" onClick={() => setQty((q) => Math.max(1, q - 1))}>
@@ -187,7 +187,6 @@ export default function ItemPage() {
             onClick={() => {
               add(item, qty, chosen);
               toast.success(`${qty} × ${item.name} added to cart`);
-              router.push("/cart");
             }}
             className="press flex-1 rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
           >

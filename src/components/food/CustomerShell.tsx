@@ -194,7 +194,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background pb-32">
       {children}
 
-      {count > 0 && pathname !== "/cart" && pathname !== "/checkout" && (
+      {count > 0 && pathname !== "/cart" && pathname !== "/checkout" && !pathname.startsWith("/item/") && (
         <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md px-1">
           <Link
             href="/cart"
@@ -212,8 +212,9 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       )}
 
       {/* Floating Framer Motion Dock */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50">
-        <AppleDock iconSize={config.size} iconMagnification={config.magnification} iconDistance={140}>
+      {pathname !== "/cart" && pathname !== "/checkout" && !pathname.startsWith("/item/") && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50">
+          <AppleDock iconSize={config.size} iconMagnification={config.magnification} iconDistance={140}>
           {apps.map((app) => {
             const active = pathname === app.href;
             const IconComponent = app.icon;
@@ -261,6 +262,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           })}
         </AppleDock>
       </div>
+      )}
     </div>
   );
 }
