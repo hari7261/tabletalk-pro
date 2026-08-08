@@ -26,7 +26,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         <div className="fixed bottom-[84px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md px-1">
           <Link
             href="/cart"
-            className="press flex items-center justify-between rounded-full bg-slate-900 dark:bg-slate-50 px-5 py-3 text-slate-50 dark:text-slate-900 shadow-[0_12px_30px_rgba(0,0,0,0.25)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500"
+            className="press flex items-center justify-between rounded-full bg-primary px-5 py-3 text-white shadow-[0_12px_30px_rgba(229,57,53,0.3)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500"
           >
             <span className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide uppercase">
               <ShoppingBag className="size-4 animate-bounce" />
@@ -40,7 +40,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       )}
 
       <nav className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md">
-        <div className="backdrop-blur-xl bg-white/70 dark:bg-slate-900/75 border border-white/30 dark:border-slate-800/50 shadow-[0_16px_40px_rgba(0,0,0,0.12)] rounded-full px-3 py-2 flex items-center justify-around transition-all duration-300">
+        <div className="backdrop-blur-xl bg-white/90 dark:bg-white/95 border border-slate-200/50 dark:border-slate-200/50 shadow-[0_16px_40px_rgba(0,0,0,0.06)] rounded-full px-3 py-2 flex items-center justify-around transition-all duration-300">
           {nav.map((n) => {
             const active = pathname === n.href;
             return (
@@ -49,11 +49,11 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                 href={n.href}
                 className={`relative flex flex-col items-center justify-center gap-1 rounded-full px-5 py-2.5 text-[10px] font-semibold tracking-wide uppercase transition-all duration-300 group ${active
                   ? "text-primary scale-105 font-bold"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+                  : "text-slate-500 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-900"
                   }`}
               >
                 {active && (
-                  <span className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-full -z-10 animate-in zoom-in-95 duration-300" />
+                  <span className="absolute inset-0 bg-primary/10 dark:bg-primary/10 rounded-full -z-10 animate-in zoom-in-95 duration-300" />
                 )}
                 <n.icon className={`size-5 transition-transform duration-300 ${active ? "scale-110" : "group-hover:scale-110"}`} />
                 <span>{n.label}</span>
@@ -68,16 +68,16 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             href="/cart"
             className={`relative flex flex-col items-center justify-center gap-1 rounded-full px-5 py-2.5 text-[10px] font-semibold tracking-wide uppercase transition-all duration-300 group ${pathname === "/cart"
               ? "text-primary scale-105 font-bold"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white"
+              : "text-slate-500 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-900"
               }`}
           >
             {pathname === "/cart" && (
-              <span className="absolute inset-0 bg-primary/10 dark:bg-primary/20 rounded-full -z-10 animate-in zoom-in-95 duration-300" />
+              <span className="absolute inset-0 bg-primary/10 dark:bg-primary/10 rounded-full -z-10 animate-in zoom-in-95 duration-300" />
             )}
             <div className="relative">
               <ShoppingBag className={`size-5 transition-transform duration-300 ${pathname === "/cart" ? "scale-110" : "group-hover:scale-110"}`} />
               {count > 0 && (
-                <span className="absolute -top-1.5 -right-2.5 grid min-w-4 h-4 px-1 place-items-center rounded-full bg-primary text-[8px] font-black text-white border-2 border-white dark:border-slate-900 shadow-md">
+                <span className="absolute -top-1.5 -right-2.5 grid min-w-4 h-4 px-1 place-items-center rounded-full bg-primary text-[8px] font-black text-white border-2 border-white dark:border-white shadow-md">
                   {count}
                 </span>
               )}
