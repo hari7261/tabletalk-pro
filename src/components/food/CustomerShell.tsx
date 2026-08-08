@@ -199,6 +199,17 @@ export function CustomerShell({ children }: { children: ReactNode }) {
           <div className="relative w-full">
             {/* SVG Glowing Moving Neon Border */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-10" fill="none">
+              {/* Faint static base border */}
+              <rect
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                rx="9999"
+                stroke="rgba(229, 57, 53, 0.12)"
+                strokeWidth="1.5"
+              />
+              {/* Moving neon stroke border */}
               <rect
                 x="0"
                 y="0"
@@ -212,7 +223,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
             </svg>
             <Link
               href="/cart"
-              className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md p-1.5 pl-4.5 pr-1.5 text-slate-800 border border-slate-100/50 shadow-[0_12px_30px_rgba(0,0,0,0.06)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 w-full animate-in fade-in slide-in-from-bottom-4 duration-500"
+              className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md p-1.5 pl-4.5 pr-1.5 text-slate-800 shadow-[0_12px_30px_rgba(0,0,0,0.06)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 w-full animate-in fade-in slide-in-from-bottom-4 duration-500"
             >
               <div className="flex items-center gap-2.5">
                 <div className="grid size-8 place-items-center rounded-full bg-primary/10">
