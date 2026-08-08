@@ -198,15 +198,20 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         <div className="fixed bottom-[88px] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md px-1">
           <Link
             href="/cart"
-            className="press flex items-center justify-between rounded-full bg-primary px-5 py-3 text-white shadow-[0_12px_30px_rgba(229,57,53,0.3)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500"
+            className="press group flex items-center justify-between rounded-full bg-white/95 dark:bg-white/95 backdrop-blur-md border border-slate-200/50 p-2 pl-5 text-slate-800 shadow-[0_16px_36px_rgba(0,0,0,0.08)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500"
           >
-            <span className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide uppercase">
-              <ShoppingBag className="size-4 animate-bounce" />
-              {count} item{count > 1 ? "s" : ""} · {inr(total)}
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-              View cart <span className="translate-x-0 group-hover:translate-x-1 transition-transform">→</span>
-            </span>
+            <div className="flex items-center gap-3">
+              <div className="grid size-9 place-items-center rounded-full bg-primary/10">
+                <ShoppingBag className="size-4 text-primary animate-bounce" />
+              </div>
+              <span className="text-sm font-bold text-slate-800">
+                {count} item{count > 1 ? "s" : ""} · <span className="text-primary font-extrabold">{inr(total)}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-4 py-2 text-xs font-bold text-primary shadow-[0_4px_12px_rgba(229,57,53,0.06)] backdrop-blur-sm group-hover:bg-primary/20 transition-all duration-300">
+              <span>View cart</span>
+              <span className="translate-x-0 group-hover:translate-x-0.5 transition-transform">→</span>
+            </div>
           </Link>
         </div>
       )}
