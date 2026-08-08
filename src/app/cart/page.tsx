@@ -157,7 +157,7 @@ export default function CartPage() {
           <div className="mt-6 flex gap-2">
             <Link
               href="/checkout?mode=counter"
-              className="press flex-1 rounded-full border border-border bg-card py-3.5 text-center text-sm font-semibold hover:bg-slate-50 transition-colors"
+              className="press flex-1 rounded-full border border-blue-500/20 bg-blue-500/10 backdrop-blur-md py-3.5 text-center text-sm font-semibold text-blue-600 hover:bg-blue-500/20 active:scale-95 shadow-[0_4px_16px_rgba(59,130,246,0.08)] transition-all duration-300"
             >
               Pay at counter
             </Link>
