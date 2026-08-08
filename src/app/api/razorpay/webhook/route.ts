@@ -40,6 +40,30 @@ export async function POST(request: Request) {
     const providerOrderId = paymentEntity?.order_id as string | undefined;
     const providerPaymentId = paymentEntity?.id as string | undefined;
 
+    // 1. Log the incoming webhook event
+    const eventId = payload.id || `evt_${Math.random().toString(36).substring(2, 12)}`;
+    try {
+      const { error: insertErr } = await admin.from("payment_webhook_events").insert({
+        provider: "razorpay",
+        event_id: eventId,
+        event_type: event,
+        provider_payment_id: providerPaymentId || null,
+        payload: payload,
+        signature_verified: true,
+        processed: false,
+      });
+      if (insertErr) {
+        // If event_id unique violation, skip processing but return OK to prevent Razorpay from retrying
+        if (insertErr.code === "23505") {
+          return NextResponse.json({ status: "ok", received: true, detail: "duplicate event" });
+        }
+        throw insertErr;
+      }
+    } catch (e) {
+      console.error("Webhook logging error:", e);
+      return NextResponse.json({ status: "ok", received: true, detail: "logging failed" });
+    }
+
     if (!providerOrderId) {
       return NextResponse.json({ status: "ok", received: true, detail: "non-payment event" });
     }
@@ -54,21 +78,32 @@ export async function POST(request: Request) {
 
     const status = statusMap[event];
     if (!status) {
+      // Mark as processed since we intentionally ignored this type
+      await admin.from("payment_webhook_events").update({ processed: true }).eq("event_id", eventId);
       return NextResponse.json({ status: "ok", received: true, detail: "event ignored" });
     }
 
-    // Update the dedicated payments record idempotently (safe no-op if missing).
-    // This is NOT the source of truth for ordering — it mirrors events for receipts/analytics.
+    // Update the dedicated payments record idempotently.
+    // Also include captured_at if event is captured
+    const updatePayload: any = {
+      status,
+      provider_payment_id: providerPaymentId,
+      signature_verified: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (event === "payment.captured") {
+      updatePayload.captured_at = new Date().toISOString();
+      updatePayload.payment_method = paymentEntity?.method || null;
+    } else if (event === "payment.failed") {
+      updatePayload.failure_code = paymentEntity?.error_code || null;
+      updatePayload.failure_reason = paymentEntity?.error_description || null;
+    }
+
     const { error: payErr } = await admin
       .from("payments")
-      .update({
-        status,
-        provider_payment_id: providerPaymentId,
-        signature_verified: true,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("provider_order_id", providerOrderId)
-      .is("provider_payment_id", null);
+      .update(updatePayload)
+      .eq("provider_order_id", providerOrderId);
 
     if (payErr) {
       return NextResponse.json({ error: payErr.message }, { status: 500 });
@@ -86,6 +121,9 @@ export async function POST(request: Request) {
         await admin.from("orders").update({ payment_status: "paid" }).eq("id", paymentRow.order_id);
       }
     }
+
+    // 2. Log webhook handling as fully processed
+    await admin.from("payment_webhook_events").update({ processed: true }).eq("event_id", eventId);
 
     return NextResponse.json({ status: "ok", received: true });
   } catch (err: unknown) {

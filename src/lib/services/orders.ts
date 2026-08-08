@@ -162,11 +162,12 @@ export async function createSupabaseOrder(params: {
   clientOrderToken?: string;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  razorpaySignature?: string;
   items: { itemId: string; name: string; qty: number; unitPrice: number; optionsPrice: number; options: string[] }[];
 }): Promise<{ orderId: string; formattedId: string }> {
   // Idempotency check using client_order_token
   const clientToken = params.clientOrderToken || `token_${Math.random().toString(36).slice(2, 12)}`;
-  
+
   const { data: existingOrder } = await (supabase.from("orders") as any)
     .select("id")
     .eq("client_order_token", clientToken)
@@ -226,6 +227,9 @@ export async function createSupabaseOrder(params: {
       amount: params.total,
       status: "paid",
       signatureVerified: true,
+      paymentMethod: params.paymentMethod,
+      providerSignature: params.razorpaySignature,
+      capturedAt: new Date().toISOString(),
     });
   }
 

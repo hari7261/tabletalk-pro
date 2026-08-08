@@ -9,10 +9,10 @@ const nextConfig = {
       },
     ],
   },
-  allowedDevOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000'],
+  allowedDevOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000', '192.168.29.121', '192.168.29.121:3000'],
   experimental: {
     serverActions: {
-      allowedOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000'],
+      allowedOrigins: ['192.168.29.212:3000', '192.168.29.212', 'localhost:3000', '192.168.29.121', '192.168.29.121:3000'],
     },
   },
 };

@@ -196,9 +196,8 @@ export default function ItemPage() {
                   onClick={() =>
                     setSelected((prev) => (on ? prev.filter((s) => s !== c.id) : [...prev, c.id]))
                   }
-                  className={`press flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition-colors ${
-                    on ? "border-primary bg-surface-warm" : "border-border bg-card"
-                  }`}
+                  className={`press flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition-colors ${on ? "border-primary bg-surface-warm" : "border-border bg-card"
+                    }`}
                 >
                   <span className="font-medium">{c.label}</span>
                   <span className="text-muted-foreground">{c.price ? `+${inr(c.price)}` : "Free"}</span>

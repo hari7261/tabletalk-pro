@@ -202,23 +202,36 @@ export async function createPaymentRecord(params: {
   userId?: string;
   providerOrderId: string;
   providerPaymentId?: string;
-  amount: number;
+  amount: number; // in INR
   currency?: string;
   status?: "created" | "pending" | "paid" | "failed";
   signatureVerified?: boolean;
+  paymentMethod?: string;
+  providerSignature?: string;
+  capturedAt?: string;
+  failureCode?: string;
+  failureReason?: string;
 }): Promise<string> {
+  // Convert INR amount to paise (BIGINT)
+  const amountInPaise = Math.round(params.amount * 100);
+
   const { data, error } = await (supabase.from("payments") as any)
     .insert({
       order_id: params.orderId,
-      restaurant_id: params.restaurantId,
+      restaurant_id: params.restaurantId || "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
       user_id: params.userId || null,
       provider: "razorpay",
       provider_order_id: params.providerOrderId,
       provider_payment_id: params.providerPaymentId || null,
-      amount: params.amount,
+      amount: amountInPaise,
       currency: params.currency || "INR",
       status: params.status || "created",
       signature_verified: params.signatureVerified || false,
+      payment_method: params.paymentMethod || null,
+      provider_signature: params.providerSignature || null,
+      captured_at: params.capturedAt || null,
+      failure_code: params.failureCode || null,
+      failure_reason: params.failureReason || null,
     })
     .select("id")
     .single();
