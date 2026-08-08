@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Heart, Receipt, ShoppingBag, UtensilsCrossed, User } from "lucide-react";
-import React, { ReactNode, useState, useRef, useCallback, useEffect } from "react";
-
+import React, { ReactNode, useState, useRef, useEffect } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import {
+  motion,
+  MotionValue,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import type { MotionProps } from "motion/react";
+import { cn } from "@/lib/utils";
 import { useCart } from "@/lib/cart-store";
 import { inr } from "@/lib/menu-data";
 
@@ -22,197 +31,164 @@ const apps: DockApp[] = [
   { id: "cart", name: "Cart", href: "/cart", icon: ShoppingBag },
 ];
 
+export interface AppleDockProps extends VariantProps<typeof appleDockVariants> {
+  className?: string;
+  iconSize?: number;
+  iconMagnification?: number;
+  disableMagnification?: boolean;
+  iconDistance?: number;
+  direction?: "top" | "middle" | "bottom";
+  children: React.ReactNode;
+}
+
+const DEFAULT_SIZE = 48;
+const DEFAULT_MAGNIFICATION = 64;
+const DEFAULT_DISTANCE = 140;
+const DEFAULT_DISABLEMAGNIFICATION = false;
+
+// Custom warm-light borderless variant matching the user's styling requests
+const appleDockVariants = cva(
+  "mx-auto flex h-[62px] w-max items-center justify-center gap-3.5 rounded-full p-2 backdrop-blur-xl bg-white/90 dark:bg-white/95 shadow-[0_16px_40px_rgba(0,0,0,0.06)]",
+);
+
+const AppleDock = React.forwardRef<HTMLDivElement, AppleDockProps>(
+  (
+    {
+      className,
+      children,
+      iconSize = DEFAULT_SIZE,
+      iconMagnification = DEFAULT_MAGNIFICATION,
+      disableMagnification = DEFAULT_DISABLEMAGNIFICATION,
+      iconDistance = DEFAULT_DISTANCE,
+      direction = "middle",
+      ...props
+    },
+    ref,
+  ) => {
+    // Using clientX for viewport-relative matching with getBoundingClientRect
+    const mouseX = useMotionValue(Infinity);
+
+    const renderChildren = () => {
+      return React.Children.map(children, (child) => {
+        if (
+          React.isValidElement<AppleDockIconProps>(child) &&
+          child.type === AppleDockIcon
+        ) {
+          return React.cloneElement(child, {
+            ...child.props,
+            mouseX: mouseX,
+            size: iconSize,
+            magnification: iconMagnification,
+            disableMagnification: disableMagnification,
+            distance: iconDistance,
+          });
+        }
+        return child;
+      });
+    };
+
+    return (
+      <motion.div
+        ref={ref}
+        onMouseMove={(e) => mouseX.set(e.clientX)}
+        onMouseLeave={() => mouseX.set(Infinity)}
+        {...props}
+        className={cn(appleDockVariants({ className }), {
+          "items-start": direction === "top",
+          "items-center": direction === "middle",
+          "items-end": direction === "bottom",
+        })}
+      >
+        {renderChildren()}
+      </motion.div>
+    );
+  },
+);
+
+AppleDock.displayName = "AppleDock";
+
+export interface AppleDockIconProps extends Omit<
+  MotionProps & React.HTMLAttributes<HTMLDivElement>,
+  "children"
+> {
+  size?: number;
+  magnification?: number;
+  disableMagnification?: boolean;
+  distance?: number;
+  mouseX?: MotionValue<number>;
+  className?: string;
+  children?: React.ReactNode;
+}
+
+const AppleDockIcon = ({
+  size = DEFAULT_SIZE,
+  magnification = DEFAULT_MAGNIFICATION,
+  disableMagnification,
+  distance = DEFAULT_DISTANCE,
+  mouseX,
+  className,
+  children,
+  ...props
+}: AppleDockIconProps) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const padding = Math.max(6, size * 0.15);
+  const defaultMouseX = useMotionValue(Infinity);
+
+  const distanceCalc = useTransform(mouseX ?? defaultMouseX, (val: number) => {
+    const bounds = ref.current?.getBoundingClientRect() ?? { x: 0, width: 0 };
+    return val - bounds.x - bounds.width / 2;
+  });
+
+  const targetSize = disableMagnification ? size : magnification;
+
+  const sizeTransform = useTransform(
+    distanceCalc,
+    [-distance, 0, distance],
+    [size, targetSize, size],
+  );
+
+  const scaleSize = useSpring(sizeTransform, {
+    mass: 0.1,
+    stiffness: 150,
+    damping: 12,
+  });
+
+  return (
+    <motion.div
+      ref={ref}
+      style={{ width: scaleSize, height: scaleSize, padding }}
+      className={cn(
+        "flex aspect-square cursor-pointer items-center justify-center rounded-full transition-colors duration-300",
+        className,
+      )}
+      {...props}
+    >
+      <div className="flex items-center justify-center w-full h-full">{children}</div>
+    </motion.div>
+  );
+};
+
+AppleDockIcon.displayName = "AppleDockIcon";
+
 export function CustomerShell({ children }: { children: ReactNode }) {
   const { count, total } = useCart();
   const pathname = usePathname();
-  const router = useRouter();
 
-  const [mouseX, setMouseX] = useState<number | null>(null);
-  const [config, setConfig] = useState({ baseIconSize: 52, maxScale: 1.5, effectWidth: 200 });
-  const { baseIconSize, maxScale, effectWidth } = config;
-  
-  const minScale = 1.0;
-  const baseSpacing = 8;
-  const padding = 10;
+  const [config, setConfig] = useState({ size: 48, magnification: 64 });
 
-  const [currentScales, setCurrentScales] = useState<number[]>(apps.map(() => 1));
-  const [currentPositions, setCurrentPositions] = useState<number[]>([]);
-  const dockRef = useRef<HTMLDivElement>(null);
-  const iconRefs = useRef<(HTMLAnchorElement | null)[]>([]);
-  const animationFrameRef = useRef<number | undefined>(undefined);
-  const lastMouseMoveTime = useRef<number>(0);
-
-  // Responsive size calculations
-  const getResponsiveConfig = useCallback(() => {
-    if (typeof window === 'undefined') {
-      return { baseIconSize: 52, maxScale: 1.5, effectWidth: 200 };
-    }
-
-    const smallerDimension = Math.min(window.innerWidth, window.innerHeight);
-    
-    if (smallerDimension < 480) {
-      return {
-        baseIconSize: 44,
-        maxScale: 1.35,
-        effectWidth: smallerDimension * 0.5
-      };
-    } else if (smallerDimension < 768) {
-      return {
-        baseIconSize: 50,
-        maxScale: 1.45,
-        effectWidth: smallerDimension * 0.4
-      };
-    } else {
-      return {
-        baseIconSize: 56,
-        maxScale: 1.6,
-        effectWidth: 240
-      };
-    }
-  }, []);
-
-  // Update configuration on window resize
+  // Responsive dock icon sizes
   useEffect(() => {
-    setConfig(getResponsiveConfig());
     const handleResize = () => {
-      setConfig(getResponsiveConfig());
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [getResponsiveConfig]);
-
-  // Authentic macOS cosine-based magnification algorithm
-  const calculateTargetMagnification = useCallback((mousePosition: number | null) => {
-    if (mousePosition === null) {
-      return apps.map(() => minScale);
-    }
-
-    return apps.map((_, index) => {
-      const normalIconCenter = (index * (baseIconSize + baseSpacing)) + (baseIconSize / 2);
-      const minX = mousePosition - (effectWidth / 2);
-      const maxX = mousePosition + (effectWidth / 2);
-      
-      if (normalIconCenter < minX || normalIconCenter > maxX) {
-        return minScale;
-      }
-      
-      const theta = ((normalIconCenter - minX) / effectWidth) * 2 * Math.PI;
-      const cappedTheta = Math.min(Math.max(theta, 0), 2 * Math.PI);
-      const scaleFactor = (1 - Math.cos(cappedTheta)) / 2;
-      
-      return minScale + (scaleFactor * (maxScale - minScale));
-    });
-  }, [baseIconSize, baseSpacing, effectWidth, maxScale, minScale]);
-
-  // Calculate positions based on current scales
-  const calculatePositions = useCallback((scales: number[]) => {
-    let currentX = 0;
-    
-    return scales.map((scale) => {
-      const scaledWidth = baseIconSize * scale;
-      const centerX = currentX + (scaledWidth / 2);
-      currentX += scaledWidth + baseSpacing;
-      return centerX;
-    });
-  }, [baseIconSize, baseSpacing]);
-
-  // Initialize and update positions when configuration or scales change
-  useEffect(() => {
-    const initialScales = apps.map(() => minScale);
-    const initialPositions = calculatePositions(initialScales);
-    setCurrentScales(initialScales);
-    setCurrentPositions(initialPositions);
-  }, [calculatePositions, minScale, config]);
-
-  // Animation loop using lerp for smooth transitions
-  const animateToTarget = useCallback(() => {
-    const targetScales = calculateTargetMagnification(mouseX);
-    const targetPositions = calculatePositions(targetScales);
-    const lerpFactor = mouseX !== null ? 0.2 : 0.12;
-
-    setCurrentScales(prevScales => {
-      return prevScales.map((currentScale, index) => {
-        const diff = targetScales[index] - currentScale;
-        return currentScale + (diff * lerpFactor);
-      });
-    });
-
-    setCurrentPositions(prevPositions => {
-      return prevPositions.map((currentPos, index) => {
-        const diff = targetPositions[index] - currentPos;
-        return currentPos + (diff * lerpFactor);
-      });
-    });
-
-    const scalesNeedUpdate = currentScales.some((scale, index) => 
-      Math.abs(scale - targetScales[index]) > 0.002
-    );
-    const positionsNeedUpdate = currentPositions.some((pos, index) => 
-      Math.abs(pos - targetPositions[index]) > 0.1
-    );
-    
-    if (scalesNeedUpdate || positionsNeedUpdate || mouseX !== null) {
-      animationFrameRef.current = requestAnimationFrame(animateToTarget);
-    }
-  }, [mouseX, calculateTargetMagnification, calculatePositions, currentScales, currentPositions]);
-
-  // Handle animation loop subscription
-  useEffect(() => {
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    animationFrameRef.current = requestAnimationFrame(animateToTarget);
-
-    return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
+      if (window.innerWidth < 480) {
+        setConfig({ size: 40, magnification: 52 });
+      } else {
+        setConfig({ size: 48, magnification: 64 });
       }
     };
-  }, [animateToTarget]);
-
-  // Mouse move callback with throttle
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    const now = performance.now();
-    
-    if (now - lastMouseMoveTime.current < 16) {
-      return;
-    }
-    
-    lastMouseMoveTime.current = now;
-    
-    if (dockRef.current) {
-      const rect = dockRef.current.getBoundingClientRect();
-      const calculatedPadding = Math.max(8, baseIconSize * 0.12);
-      setMouseX(e.clientX - rect.left - calculatedPadding);
-    }
-  }, [baseIconSize]);
-
-  const handleMouseLeave = useCallback(() => {
-    setMouseX(null);
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
-
-  const createBounceAnimation = (element: HTMLElement) => {
-    const bounceHeight = Math.max(-12, -baseIconSize * 0.22);
-    element.style.transition = 'transform 0.2s ease-out';
-    element.style.transform = `translateY(${bounceHeight}px)`;
-    
-    setTimeout(() => {
-      element.style.transform = 'translateY(0px)';
-    }, 200);
-  };
-
-  const handleAppClick = (appId: string, index: number, href: string, e: React.MouseEvent) => {
-    if (iconRefs.current[index]) {
-      createBounceAnimation(iconRefs.current[index]!);
-    }
-  };
-
-  // Calculate content width
-  const contentWidth = currentPositions.length > 0 
-    ? Math.max(...currentPositions.map((pos, index) => 
-        pos + (baseIconSize * currentScales[index]) / 2
-      ))
-    : (apps.length * (baseIconSize + baseSpacing)) - baseSpacing;
 
   return (
     <div className="min-h-screen bg-background pb-32">
@@ -235,106 +211,55 @@ export function CustomerShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Floating macOS-Style Dock */}
-      <div 
-        ref={dockRef}
-        className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 backdrop-blur-xl transition-all duration-300 ease-in-out"
-        style={{
-          width: `${contentWidth + padding * 2}px`,
-          background: 'rgba(255, 255, 255, 0.88)',
-          borderRadius: `${Math.max(20, baseIconSize * 0.45)}px`,
-          boxShadow: `
-            0 16px 40px rgba(0, 0, 0, 0.08),
-            0 2px 8px rgba(0, 0, 0, 0.04),
-            inset 0 1px 0 rgba(255, 255, 255, 0.6)
-          `,
-          padding: `${padding}px`
-        }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-      >
-        <div 
-          className="relative"
-          style={{
-            height: `${baseIconSize}px`,
-            width: '100%'
-          }}
-        >
-          {apps.map((app, index) => {
-            const scale = currentScales[index] || 1;
-            const position = currentPositions[index] || 0;
-            const scaledSize = baseIconSize * scale;
+      {/* Floating Framer Motion Dock */}
+      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50">
+        <AppleDock iconSize={config.size} iconMagnification={config.magnification} iconDistance={140}>
+          {apps.map((app) => {
             const active = pathname === app.href;
             const IconComponent = app.icon;
-            
+
             return (
-              <Link
-                key={app.id}
-                href={app.href}
-                ref={(el) => { iconRefs.current[index] = el; }}
-                className="absolute flex flex-col items-center justify-end group transition-transform duration-300"
-                onClick={(e) => handleAppClick(app.id, index, app.href, e)}
-                style={{
-                  left: `${position - scaledSize / 2}px`,
-                  bottom: '0px',
-                  width: `${scaledSize}px`,
-                  height: `${scaledSize}px`,
-                  transformOrigin: 'bottom center',
-                  zIndex: Math.round(scale * 10)
-                }}
-              >
-                {/* Visual Circle Capsule Container */}
-                <div 
-                  className={`flex items-center justify-center rounded-2xl transition-colors duration-300 ${
-                    active 
-                      ? "bg-primary text-white" 
+              <Link key={app.id} href={app.href} className="relative flex">
+                <AppleDockIcon
+                  className={cn(
+                    active
+                      ? "bg-primary text-white shadow-[0_8px_16px_rgba(229,57,53,0.25)] scale-105"
                       : "bg-amber-50/40 text-slate-700 hover:bg-amber-100/50"
-                  }`}
-                  style={{
-                    width: `${scaledSize - 6}px`,
-                    height: `${scaledSize - 6}px`,
-                    boxShadow: active 
-                      ? "0 8px 16px rgba(229, 57, 53, 0.25)" 
-                      : "0 2px 4px rgba(0, 0, 0, 0.02)"
-                  }}
+                  )}
+                  aria-label={app.name}
                 >
-                  <IconComponent 
-                    style={{
-                      width: `${(scaledSize - 6) * 0.45}px`,
-                      height: `${(scaledSize - 6) * 0.45}px`
-                    }}
-                  />
-                </div>
-                
-                {/* Active Indicator Pulse Dot */}
-                {active && (
-                  <div 
-                    className="absolute bg-primary rounded-full animate-pulse"
-                    style={{
-                      bottom: `-4px`,
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      width: `4px`,
-                      height: `4px`,
-                    }}
-                  />
-                )}
-
-                {/* Tooltip Label */}
-                <span className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/90 dark:bg-white/90 text-white dark:text-slate-900 px-3 py-1 text-[9px] font-bold tracking-wider uppercase opacity-0 transition-opacity duration-200 group-hover:opacity-100 shadow-md">
-                  {app.name}
-                </span>
-
-                {/* Cart badge */}
-                {app.id === "cart" && count > 0 && (
-                  <span className="absolute -top-1 -right-1 grid min-w-4 h-4 px-1 place-items-center rounded-full bg-primary text-[8px] font-black text-white border border-white shadow-md z-20">
-                    {count}
+                  <IconComponent className="w-5 h-5" />
+                  
+                  {/* Tooltip Label */}
+                  <span className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/90 dark:bg-white/90 text-white dark:text-slate-900 px-3 py-1 text-[9px] font-bold tracking-wider uppercase opacity-0 transition-opacity duration-200 group-hover:opacity-100 shadow-md">
+                    {app.name}
                   </span>
-                )}
+
+                  {/* Active Indicator Pulse Dot */}
+                  {active && (
+                    <div
+                      className="absolute bg-primary rounded-full animate-pulse"
+                      style={{
+                        bottom: `4px`,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        width: `4px`,
+                        height: `4px`,
+                      }}
+                    />
+                  )}
+
+                  {/* Cart badge */}
+                  {app.id === "cart" && count > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 grid min-w-4 h-4 px-1 place-items-center rounded-full bg-primary text-[8px] font-black text-white border border-white shadow-md z-30">
+                      {count}
+                    </span>
+                  )}
+                </AppleDockIcon>
               </Link>
             );
           })}
-        </div>
+        </AppleDock>
       </div>
     </div>
   );
