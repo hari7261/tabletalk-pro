@@ -40,7 +40,7 @@ export function CustomerShell({ children }: { children: ReactNode }) {
       )}
 
       <nav className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md">
-        <div className="backdrop-blur-xl bg-white/90 dark:bg-white/95 border border-slate-200/50 dark:border-slate-200/50 shadow-[0_16px_40px_rgba(0,0,0,0.06)] rounded-full px-3 py-2 flex items-center justify-around transition-all duration-300">
+        <div className="backdrop-blur-xl bg-white/90 dark:bg-white/95 shadow-[0_16px_40px_rgba(0,0,0,0.06)] rounded-full px-3 py-2 flex items-center justify-around transition-all duration-300">
           {nav.map((n) => {
             const active = pathname === n.href;
             return (
