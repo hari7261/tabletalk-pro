@@ -78,7 +78,7 @@ export function FoodCard({ item }: { item: MenuItem }) {
                     toast.success(`Removed ${item.name} from cart`);
                   }
                 }}
-                className="press grid size-7 place-items-center rounded-full bg-white dark:bg-slate-900 text-primary shadow-[0_2px_4px_rgba(0,0,0,0.06)] hover:bg-slate-50 active:scale-90 transition-all"
+                className="press grid size-7 place-items-center rounded-full bg-white dark:bg-white text-primary shadow-[0_2px_4px_rgba(0,0,0,0.06)] hover:bg-rose-50 dark:hover:bg-rose-50 active:scale-90 transition-all"
                 aria-label="Decrease quantity"
               >
                 <Minus className="size-3.5" />
