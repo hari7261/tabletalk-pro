@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Category, MenuItem } from "@/lib/menu-data";
+import type { Category, MenuItem, MenuItemAddon } from "@/lib/menu-data";
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data, error } = await (supabase.from("categories") as any)

@@ -127,10 +127,12 @@ export default function TablesPage() {
               </p>
               {t.guest && <p className="mt-1 text-xs text-muted-foreground">{t.guest}</p>}
               <Link
-                href="/"
+                href={`/r/saffron-co/table/${encodeURIComponent(t.token)}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="press mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-border bg-card py-2.5 text-xs font-semibold"
               >
-                <QrCode className="size-4" /> View QR
+                <QrCode className="size-4" /> Open QR link
               </Link>
             </article>
           ))}

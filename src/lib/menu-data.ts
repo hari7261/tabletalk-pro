@@ -28,6 +28,15 @@ export const customizations = [
   { id: "more-spicy", label: "Extra Spicy", price: 0 },
 ];
 
+export type MenuItemSize = { id: string; label: string; priceDelta: number };
+
+export const itemSizes: MenuItemSize[] = [
+  { id: "regular", label: "Regular", priceDelta: 0 },
+  { id: "large", label: "Large", priceDelta: 80 },
+];
+
+export type MenuItemAddon = { id: string; label: string; price: number };
+
 export type TableStatus = "occupied" | "available" | "reserved" | "cleaning";
 
 export type KitchenStage = "received" | "preparing" | "ready" | "served" | "cancelled";
