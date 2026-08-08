@@ -104,6 +104,7 @@ function CheckoutContent() {
     try {
       let razorpayOrderId: string | undefined;
       let razorpayPaymentId: string | undefined;
+      let razorpaySignature: string | undefined;
 
       // 3. Razorpay Order Creation & Checkout (if online mode)
       if (mode === "online") {
@@ -182,6 +183,7 @@ function CheckoutContent() {
 
         razorpayOrderId = rzp.razorpayOrderId;
         razorpayPaymentId = paymentResult.paymentId;
+        razorpaySignature = paymentResult.signature;
       }
 
       // 4. Create Order in Supabase Database with Idempotency Token
@@ -205,6 +207,7 @@ function CheckoutContent() {
         clientOrderToken: clientOrderTokenRef.current,
         razorpayOrderId,
         razorpayPaymentId,
+        razorpaySignature,
       });
 
       setBusy(false);
@@ -222,7 +225,7 @@ function CheckoutContent() {
 
   return (
     <CustomerShell>
-      <div className="mx-auto max-w-2xl px-4 pb-8 pt-8">
+      <div className="mx-auto max-w-2xl px-4 pb-32 pt-8">
         <h1 className="text-2xl font-bold">{mode === "online" ? "Payment" : "Pay at counter"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {count} item{count === 1 ? "" : "s"} · Table {restaurant.table}

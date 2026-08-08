@@ -63,7 +63,7 @@ export default function CartPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
+      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-4 pb-12">
         <div className="surface-card divide-y divide-border">
           {lines.map((line) => {
             const item = menuList.find((m) => m.id === line.itemId);
@@ -153,23 +153,21 @@ export default function CartPage() {
             <span>Grand total</span>
             <span>{inr(total)}</span>
           </div>
-        </div>
-      </div>
 
-      <div className="glass-panel fixed inset-x-0 bottom-16 z-40 border-t px-4 py-3">
-        <div className="mx-auto flex max-w-2xl gap-2">
-          <Link
-            href="/checkout?mode=counter"
-            className="press flex-1 rounded-full border border-border bg-card py-3.5 text-center text-sm font-semibold"
-          >
-            Pay at counter
-          </Link>
-          <Link
-            href="/checkout?mode=online"
-            className="press flex-[1.4] rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)]"
-          >
-            Pay now · {inr(total)}
-          </Link>
+          <div className="mt-6 flex gap-2">
+            <Link
+              href="/checkout?mode=counter"
+              className="press flex-1 rounded-full border border-border bg-card py-3.5 text-center text-sm font-semibold hover:bg-slate-50 transition-colors"
+            >
+              Pay at counter
+            </Link>
+            <Link
+              href="/checkout?mode=online"
+              className="press flex-[1.4] rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:bg-primary/95 transition-colors"
+            >
+              Pay now · {inr(total)}
+            </Link>
+          </div>
         </div>
       </div>
     </CustomerShell>
