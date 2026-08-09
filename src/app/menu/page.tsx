@@ -115,7 +115,7 @@ function MenuContent() {
       <div className="mx-auto max-w-3xl px-4 pt-5 pb-12">
         <CategoryChips activeCategory={category} onSelectCategory={setCategory} categories={cats} />
 
-        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto text-xs">
+        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto text-xs py-1">
           {(
             [
               ["popular", "Popularity"],
@@ -128,8 +128,10 @@ function MenuContent() {
               key={key}
               type="button"
               onClick={() => setSort(key)}
-              className={`shrink-0 rounded-full px-3 py-1.5 font-medium transition-colors ${
-                sort === key ? "bg-foreground text-background" : "bg-surface text-muted-foreground"
+              className={`press shrink-0 rounded-full px-4 py-2 font-bold tracking-wide transition-all duration-300 ${
+                sort === key
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md scale-102"
+                  : "bg-white/60 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/50 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:border-slate-300"
               }`}
             >
               {label}

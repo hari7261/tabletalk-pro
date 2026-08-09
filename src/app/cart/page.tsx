@@ -12,7 +12,7 @@ import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
 
 export default function CartPage() {
-  const { lines, setQty, remove, subtotal, discount, tax, total, coupon, applyCoupon, removeCoupon } = useCart();
+  const { lines, setQty, remove, subtotal, discount, tax, total, coupon, applyCoupon, removeCoupon, timeLeft } = useCart();
   const [code, setCode] = useState("");
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
@@ -64,6 +64,18 @@ export default function CartPage() {
       </header>
 
       <div className="mx-auto max-w-2xl space-y-4 px-4 pt-4 pb-12">
+        {timeLeft > 0 && (
+          <div className="flex items-center gap-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 p-4 border border-amber-200/50 text-amber-800 dark:text-amber-300 animate-in fade-in slide-in-from-top-2 duration-300">
+            <span className="text-xl">⏱️</span>
+            <div className="flex-1 text-xs sm:text-sm">
+              <span className="font-bold">Cart expires soon!</span> Complete your order within{" "}
+              <span className="font-extrabold text-amber-600 dark:text-amber-400">
+                {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, "0")}
+              </span>{" "}
+              to reserve these table-side items.
+            </div>
+          </div>
+        )}
         <div className="surface-card divide-y divide-border">
           {lines.map((line) => {
             const item = menuList.find((m) => m.id === line.itemId);

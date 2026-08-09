@@ -173,7 +173,7 @@ AppleDockIcon.displayName = "AppleDockIcon";
 
 
 export function CustomerShell({ children }: { children: ReactNode }) {
-  const { count, total } = useCart();
+  const { count, total, timeLeft } = useCart();
   const pathname = usePathname();
 
   const [config, setConfig] = useState({ size: 48, magnification: 64 });
@@ -207,8 +207,13 @@ export function CustomerShell({ children }: { children: ReactNode }) {
                 <div className="grid size-8 place-items-center rounded-full bg-primary/10">
                   <ShoppingBag className="size-4 text-primary animate-bounce" />
                 </div>
-                <span className="text-xs sm:text-sm font-bold text-slate-800">
+                <span className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
                   {count} item{count > 1 ? "s" : ""} · <span className="text-primary font-extrabold">{inr(total)}</span>
+                  {timeLeft > 0 && (
+                    <span className="ml-1.5 inline-flex items-center gap-1 rounded-md bg-amber-50 dark:bg-amber-950/30 px-1.5 py-0.5 text-[10px] font-black text-amber-600 dark:text-amber-400 border border-amber-200/50 animate-pulse">
+                      ⏱️ {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, "0")}
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="flex items-center gap-1 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white shadow-[0_4px_12px_rgba(229,57,53,0.2)] hover:bg-primary/95 transition-all duration-300">

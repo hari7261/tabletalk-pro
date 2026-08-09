@@ -18,6 +18,8 @@ type CartContextValue = {
   lines: CartLine[];
   favorites: string[];
   coupon: string | null;
+  cartExpiredAt: number | null;
+  timeLeft: number;
   add: (item: MenuItem, qty?: number, options?: { id: string; label: string; price: number }[]) => void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
@@ -40,15 +42,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [coupon, setCoupon] = useState<string | null>(null);
+  const [cartExpiredAt, setCartExpiredAt] = useState<number | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number>(0);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
-      const parsed = JSON.parse(raw) as { lines?: CartLine[]; favorites?: string[]; coupon?: string | null };
+      const parsed = JSON.parse(raw) as {
+        lines?: CartLine[];
+        favorites?: string[];
+        coupon?: string | null;
+        cartExpiredAt?: number | null;
+      };
       setLines(parsed.lines ?? []);
       setFavorites(parsed.favorites ?? []);
       setCoupon(parsed.coupon ?? null);
+      setCartExpiredAt(parsed.cartExpiredAt ?? null);
     } catch {
       /* ignore malformed storage */
     }
@@ -56,11 +66,45 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ lines, favorites, coupon }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ lines, favorites, coupon, cartExpiredAt }),
+      );
     } catch {
       /* storage unavailable */
     }
-  }, [lines, favorites, coupon]);
+  }, [lines, favorites, coupon, cartExpiredAt]);
+
+  // Expiration countdown and auto-clear timer
+  useEffect(() => {
+    if (!cartExpiredAt || lines.length === 0) {
+      setTimeLeft(0);
+      return;
+    }
+
+    const checkAndClear = () => {
+      const remaining = Math.max(0, Math.round((cartExpiredAt - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining <= 0) {
+        setLines([]);
+        setCoupon(null);
+        setCartExpiredAt(null);
+      }
+      return remaining;
+    };
+
+    const remaining = checkAndClear();
+    if (remaining <= 0) return;
+
+    const interval = setInterval(() => {
+      const rem = checkAndClear();
+      if (rem <= 0) {
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [cartExpiredAt, lines.length]);
 
   const add: CartContextValue["add"] = useCallback((item, qty = 1, options = []) => {
     const labels = options.map((o) => o.label);
@@ -84,18 +128,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
         },
       ];
     });
+    setCartExpiredAt(Date.now() + 2 * 60 * 1000);
   }, []);
 
   const setQty = useCallback((key: string, qty: number) => {
-    setLines((prev) =>
-      qty <= 0 ? prev.filter((l) => l.key !== key) : prev.map((l) => (l.key === key ? { ...l, qty } : l)),
-    );
+    setLines((prev) => {
+      const next = qty <= 0 ? prev.filter((l) => l.key !== key) : prev.map((l) => (l.key === key ? { ...l, qty } : l));
+      if (next.length === 0) {
+        setCartExpiredAt(null);
+      } else {
+        setCartExpiredAt(Date.now() + 2 * 60 * 1000);
+      }
+      return next;
+    });
   }, []);
 
-  const remove = useCallback((key: string) => setLines((prev) => prev.filter((l) => l.key !== key)), []);
+  const remove = useCallback((key: string) => {
+    setLines((prev) => {
+      const next = prev.filter((l) => l.key !== key);
+      if (next.length === 0) {
+        setCartExpiredAt(null);
+      } else {
+        setCartExpiredAt(Date.now() + 2 * 60 * 1000);
+      }
+      return next;
+    });
+  }, []);
+
   const clear = useCallback(() => {
     setLines([]);
     setCoupon(null);
+    setCartExpiredAt(null);
   }, []);
 
   const toggleFavorite = useCallback((id: string) => {
@@ -130,6 +193,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       lines,
       favorites,
       coupon,
+      cartExpiredAt,
+      timeLeft,
       add,
       setQty,
       remove,
@@ -143,7 +208,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       tax,
       total: subtotal - discount + tax,
     };
-  }, [lines, favorites, coupon, add, setQty, remove, clear, toggleFavorite, applyCoupon, dbCoupons]);
+  }, [lines, favorites, coupon, cartExpiredAt, timeLeft, add, setQty, remove, clear, toggleFavorite, applyCoupon, dbCoupons]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
