@@ -115,8 +115,8 @@ function MenuContent() {
               onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
               className={`press flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
                 sort !== "popular"
-                  ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
-                  : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                  ? "border-orange-500 bg-orange-50 text-orange-600"
+                  : "border-slate-200/60 bg-white/90 text-slate-500 hover:border-slate-300 hover:text-slate-700"
               }`}
             >
               <ArrowUpDown className="size-3.5" />
@@ -132,7 +132,7 @@ function MenuContent() {
             {sortDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
-                <div className="absolute left-0 mt-2 z-50 w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800/60 p-1.5 shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
+                <div className="absolute left-0 mt-2 z-50 w-44 rounded-2xl bg-white border border-slate-100 p-1.5 shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
                   {[
                     ["popular", "Popularity"],
                     ["rating", "Rating"],
@@ -148,7 +148,7 @@ function MenuContent() {
                       className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${
                         sort === key
                           ? "bg-orange-500 text-white"
-                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          : "text-slate-500 hover:bg-orange-50/50 hover:text-orange-500"
                       }`}
                     >
                       {label}
@@ -164,8 +164,8 @@ function MenuContent() {
             onClick={() => setRating4Plus(!rating4Plus)}
             className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
               rating4Plus
-                ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
-                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                ? "border-orange-500 bg-orange-50 text-orange-600"
+                : "border-slate-200/60 bg-white/90 text-slate-500 hover:border-slate-300 hover:text-slate-700"
             }`}
           >
             <Star className={`size-3.5 ${rating4Plus ? "fill-orange-500 text-orange-500" : ""}`} />
@@ -186,8 +186,8 @@ function MenuContent() {
             }}
             className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
               sort === "price-low" || sort === "price-high"
-                ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
-                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                ? "border-orange-500 bg-orange-50 text-orange-600"
+                : "border-slate-200/60 bg-white/90 text-slate-500 hover:border-slate-300 hover:text-slate-700"
             }`}
           >
             <span className="font-extrabold text-[13px] leading-none">₹</span>
@@ -202,8 +202,8 @@ function MenuContent() {
             onClick={() => setVegOnly(!vegOnly)}
             className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
               vegOnly
-                ? "border-success bg-success/10 text-success dark:bg-success/20"
-                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                ? "border-success bg-success/10 text-success-foreground"
+                : "border-slate-200/60 bg-white/90 text-slate-500 hover:border-slate-300 hover:text-slate-700"
             }`}
           >
             <SlidersHorizontal className="size-3.5" />

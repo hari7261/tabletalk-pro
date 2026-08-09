@@ -31,8 +31,8 @@ export function CategoryChips({ categories, activeCategory, onSelectCategory }: 
               <div
                 className={`relative flex size-14 sm:size-16 items-center justify-center rounded-full transition-all duration-300 shadow-xs ${
                   active
-                    ? "bg-orange-50 dark:bg-orange-950/20 border-2 border-orange-500 shadow-[0_4px_12px_rgba(249,115,22,0.15)] scale-105"
-                    : "bg-white dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300"
+                    ? "bg-orange-50 border-2 border-orange-500 shadow-[0_4px_12px_rgba(249,115,22,0.15)] scale-105"
+                    : "bg-white border border-slate-200/50 hover:bg-slate-50 hover:border-slate-300"
                 }`}
               >
                 <span className="text-2xl sm:text-3xl transition-transform duration-300 group-hover:scale-110">
@@ -44,8 +44,8 @@ export function CategoryChips({ categories, activeCategory, onSelectCategory }: 
               <span
                 className={`text-[11px] sm:text-xs font-extrabold transition-colors duration-300 ${
                   active
-                    ? "text-orange-600 dark:text-orange-400"
-                    : "text-slate-600 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200"
+                    ? "text-orange-600"
+                    : "text-slate-500 group-hover:text-slate-700"
                 }`}
               >
                 {c.label}
