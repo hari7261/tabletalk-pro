@@ -197,17 +197,17 @@ function MenuContent() {
             <ChevronDown className="size-3.5" />
           </button>
 
-          {/* 4. Filters */}
+          {/* 4. Veg Only Toggle */}
           <button
             onClick={() => setVegOnly(!vegOnly)}
             className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
               vegOnly
-                ? "border-success bg-success/10 text-success-foreground"
+                ? "border-green-500 bg-green-50/60 text-green-600"
                 : "border-slate-200/60 bg-white/90 text-slate-500 hover:border-slate-300 hover:text-slate-700"
             }`}
           >
             <SlidersHorizontal className="size-3.5" />
-            <span>{vegOnly ? "Veg Only" : "Filters"}</span>
+            <span>Veg Only</span>
             <ChevronDown className="size-3.5" />
           </button>
         </div>
