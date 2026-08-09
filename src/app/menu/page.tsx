@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal, Star } from "lucide-react";
+import { Search, SlidersHorizontal, Star, ArrowUpDown, ChevronDown } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { CategoryChips } from "@/components/food/CategoryChips";
@@ -24,6 +24,8 @@ function MenuContent() {
   const [items, setItems] = useState<MenuItem[]>([]);
   const [cats, setCats] = useState<Category[]>([]);
   const [activeTableNumber, setActiveTableNumber] = useState("");
+  const [rating4Plus, setRating4Plus] = useState(false);
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
 
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
     name: "",
@@ -59,13 +61,14 @@ function MenuContent() {
     const filtered = items.filter((item) => {
       const matchCat = category === "all" || item.category === category;
       const matchVeg = !vegOnly || item.veg;
+      const matchRating = !rating4Plus || item.rating >= 4.0;
       const matchQuery =
         !q ||
         item.name.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
         item.category.includes(q) ||
         item.ingredients.some((i) => i.toLowerCase().includes(q));
-      return matchCat && matchVeg && matchQuery;
+      return matchCat && matchVeg && matchRating && matchQuery;
     });
     return filtered.sort((a, b) => {
       if (sort === "rating") return b.rating - a.rating;
@@ -73,7 +76,7 @@ function MenuContent() {
       if (sort === "price-high") return b.price - a.price;
       return Number(Boolean(b.popular)) - Number(Boolean(a.popular)) || b.reviews - a.reviews;
     });
-  }, [category, query, sort, vegOnly, items]);
+  }, [category, query, sort, vegOnly, rating4Plus, items]);
 
   return (
     <CustomerShell>
@@ -88,8 +91,8 @@ function MenuContent() {
             {restaurant.tagline}
           </p>
 
-          <div className="mt-5 flex gap-2">
-            <div className="flex flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-3 shadow-[var(--shadow-soft)]">
+          <div className="mt-5">
+            <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-3 shadow-[var(--shadow-soft)]">
               <Search className="size-4 text-muted-foreground" />
               <input
                 value={query}
@@ -98,16 +101,6 @@ function MenuContent() {
                 className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
-            <button
-              type="button"
-              onClick={() => setVegOnly((v) => !v)}
-              aria-pressed={vegOnly}
-              className={`press grid size-12 place-items-center rounded-full border shadow-[var(--shadow-soft)] ${
-                vegOnly ? "border-success bg-success text-success-foreground" : "border-border bg-card"
-              }`}
-            >
-              <SlidersHorizontal className="size-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -115,28 +108,108 @@ function MenuContent() {
       <div className="mx-auto max-w-3xl px-4 pt-5 pb-12">
         <CategoryChips activeCategory={category} onSelectCategory={setCategory} categories={cats} />
 
-        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto text-xs py-1">
-          {(
-            [
-              ["popular", "Popularity"],
-              ["rating", "Rating"],
-              ["price-low", "Price: low"],
-              ["price-high", "Price: high"],
-            ] as [SortKey, string][]
-          ).map(([key, label]) => (
+        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto text-xs py-2 px-1">
+          {/* 1. Sort By Button with Dropdown */}
+          <div className="relative shrink-0">
             <button
-              key={key}
-              type="button"
-              onClick={() => setSort(key)}
-              className={`press shrink-0 rounded-full px-4 py-2 font-bold tracking-wide transition-all duration-300 ${
-                sort === key
-                  ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md scale-102"
-                  : "bg-white/60 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/50 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:border-slate-300"
+              onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
+              className={`press flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
+                sort !== "popular"
+                  ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
+                  : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
               }`}
             >
-              {label}
+              <ArrowUpDown className="size-3.5" />
+              <span>
+                {sort === "popular" && "Sort by"}
+                {sort === "rating" && "Rating"}
+                {sort === "price-low" && "Price: Low to High"}
+                {sort === "price-high" && "Price: High to Low"}
+              </span>
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${sortDropdownOpen ? "rotate-180" : ""}`} />
             </button>
-          ))}
+            
+            {sortDropdownOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setSortDropdownOpen(false)} />
+                <div className="absolute left-0 mt-2 z-50 w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800/60 p-1.5 shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
+                  {[
+                    ["popular", "Popularity"],
+                    ["rating", "Rating"],
+                    ["price-low", "Price: Low to High"],
+                    ["price-high", "Price: High to Low"],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        setSort(key as SortKey);
+                        setSortDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${
+                        sort === key
+                          ? "bg-orange-500 text-white"
+                          : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* 2. Rating 4.0+ Button */}
+          <button
+            onClick={() => setRating4Plus(!rating4Plus)}
+            className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
+              rating4Plus
+                ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
+                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+            }`}
+          >
+            <Star className={`size-3.5 ${rating4Plus ? "fill-orange-500 text-orange-500" : ""}`} />
+            <span>Rating 4.0+</span>
+            <ChevronDown className="size-3.5" />
+          </button>
+
+          {/* 3. Price Filter */}
+          <button
+            onClick={() => {
+              if (sort === "price-low") {
+                setSort("price-high");
+              } else if (sort === "price-high") {
+                setSort("popular");
+              } else {
+                setSort("price-low");
+              }
+            }}
+            className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
+              sort === "price-low" || sort === "price-high"
+                ? "border-orange-500 bg-orange-50 text-orange-600 dark:bg-orange-950/20 dark:text-orange-400"
+                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+            }`}
+          >
+            <span className="font-extrabold text-[13px] leading-none">₹</span>
+            <span>
+              {sort === "price-low" ? "Price: Low-High" : sort === "price-high" ? "Price: High-Low" : "Price"}
+            </span>
+            <ChevronDown className="size-3.5" />
+          </button>
+
+          {/* 4. Filters */}
+          <button
+            onClick={() => setVegOnly(!vegOnly)}
+            className={`press shrink-0 flex items-center gap-1.5 rounded-full border px-4 py-2.5 font-bold tracking-wide transition-all duration-300 ${
+              vegOnly
+                ? "border-success bg-success/10 text-success dark:bg-success/20"
+                : "border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+            }`}
+          >
+            <SlidersHorizontal className="size-3.5" />
+            <span>{vegOnly ? "Veg Only" : "Filters"}</span>
+            <ChevronDown className="size-3.5" />
+          </button>
         </div>
 
         <p className="mt-5 text-sm text-muted-foreground">{results.length} dishes</p>
