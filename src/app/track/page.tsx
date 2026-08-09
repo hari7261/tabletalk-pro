@@ -27,6 +27,7 @@ interface OrderItem {
   name: string;
   qty: number;
   price: number;
+  options?: string[];
 }
 
 interface OrderSnapshot {
@@ -56,7 +57,8 @@ async function fetchOrderSnapshot(orderId: string): Promise<OrderSnapshot | null
           item_title,
           quantity,
           unit_price,
-          options_price
+          options_price,
+          selected_options
         )
       `)
       .eq("id", resolvedId)
@@ -71,6 +73,7 @@ async function fetchOrderSnapshot(orderId: string): Promise<OrderSnapshot | null
         name: i.item_title,
         qty: i.quantity,
         price: (Number(i.unit_price) + Number(i.options_price || 0)) * i.quantity,
+        options: i.selected_options || [],
       })),
       grandTotal: Number(order.grand_total),
       paymentMethod: order.payment_method,
@@ -232,12 +235,19 @@ function TrackContent() {
           <h2 className="text-sm font-semibold">Order items</h2>
           <ul className="mt-3 divide-y divide-border">
             {order.items.map((item, i) => (
-              <li key={i} className="flex items-center justify-between py-2.5 text-sm">
-                <span>
-                  <span className="font-medium">{item.name}</span>
-                  <span className="ml-1.5 text-muted-foreground">×{item.qty}</span>
-                </span>
-                <span className="font-semibold">{inr(item.price)}</span>
+              <li key={i} className="py-2.5 text-sm border-b border-border/50 last:border-b-0">
+                <div className="flex items-center justify-between">
+                  <span>
+                    <span className="font-medium">{item.name}</span>
+                    <span className="ml-1.5 text-muted-foreground">×{item.qty}</span>
+                  </span>
+                  <span className="font-semibold">{inr(item.price)}</span>
+                </div>
+                {item.options && item.options.length > 0 && (
+                  <p className="mt-0.5 text-xs text-muted-foreground pl-2 border-l-2 border-primary/30">
+                    {item.options.join(" · ")}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
