@@ -28,6 +28,7 @@ import {
   type DetailedOrderReceipt,
 } from "@/lib/services/orders";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
+import { LottieFlower, LottieBottomLotus } from "@/components/ui/lottie-flower";
 
 // 5-Petal Botanical Saffron / Lotus Crown Flower matching reference image
 function LotusFlower({ className = "w-11 h-7 text-[#A37B3E]" }: { className?: string }) {
@@ -439,10 +440,10 @@ export default function OrderDetailPage() {
             }}
           />
 
-          {/* ── 1. Top Crown Saffron / Lotus Motif ── */}
+          {/* ── 1. Top Crown Saffron / Lotus Motif (LottieFiles Animated) ── */}
           <div className="flex items-center justify-center gap-3 mb-2">
             <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
-            <LotusFlower className="w-10 sm:w-12 h-6 sm:h-7 text-[#A37B3E]" />
+            <LottieFlower className="w-10 sm:w-12 h-6 sm:h-7" />
             <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
           </div>
 
@@ -684,11 +685,11 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* ── 9. Footer Note with Lotus & Diamond (Matching Reference Image) ── */}
+          {/* ── 9. Footer Note with Lotus & Diamond (LottieFiles Animated) ── */}
           <div className="mt-7 text-center relative z-10">
             <div className="flex items-center justify-center gap-3 mb-2.5">
               <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
-              <LotusFlower className="w-8 sm:w-9 h-5 sm:h-6 text-[#A37B3E]" />
+              <LottieFlower className="w-8 sm:w-9 h-5 sm:h-6" />
               <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
             </div>
 
@@ -711,10 +712,10 @@ export default function OrderDetailPage() {
             </svg>
           </div>
 
-          {/* ── 11. ROYAL BLOOMING LOTUS FLOWER WATERMARK AT BOTTOM EDGE ── */}
+          {/* ── 11. ROYAL BLOOMING LOTUS FLOWER WATERMARK AT BOTTOM EDGE (LottieFiles Animated) ── */}
           <div className="flex justify-center -mb-5 sm:-mb-8 overflow-hidden pointer-events-none select-none">
             <div className="w-64 sm:w-80 h-24 sm:h-32 opacity-[0.38] relative">
-              <BottomBloomingLotus className="w-full h-full text-[#9C7942]" />
+              <LottieBottomLotus className="w-full h-full text-[#9C7942]" />
             </div>
           </div>
         </div>
