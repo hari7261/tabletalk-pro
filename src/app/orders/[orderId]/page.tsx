@@ -684,10 +684,12 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* ── 9. Footer Note with Lotus & Diamond ── */}
+          {/* ── 9. Footer Note with Lotus & Diamond (Matching Reference Image) ── */}
           <div className="mt-7 text-center relative z-10">
-            <div className="flex justify-center mb-1.5">
+            <div className="flex items-center justify-center gap-3 mb-2.5">
+              <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
               <LotusFlower className="w-8 sm:w-9 h-5 sm:h-6 text-[#A37B3E]" />
+              <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
             </div>
 
             <p
@@ -702,62 +704,17 @@ export default function OrderDetailPage() {
             <div className="mt-1 text-[#A37B3E] text-xs">◆</div>
           </div>
 
-          {/* ── 10. CLEAN & PROPERLY ALIGNED BOTTOM MANDALA WATERMARK ── */}
-          {/* Framed Lower Boundary Line */}
-          <div className="mt-4 pt-2 flex items-center justify-center relative">
-            <div className="h-[1px] w-full bg-[#D8C7A8]" />
+          {/* ── 10. Framed Lower Boundary Line ── */}
+          <div className="mt-5 mb-0 px-3 sm:px-6 relative flex items-center justify-center">
+            <svg className="w-full h-3 text-[#D8C7A8]" viewBox="0 0 400 12" fill="none" preserveAspectRatio="none">
+              <path d="M 5,2 L 25,2 L 32,9 L 368,9 L 375,2 L 395,2" stroke="currentColor" strokeWidth="1" />
+            </svg>
           </div>
 
-          {/* Sunrise Mandala Watermark Centered Along Bottom Edge */}
-          <div className="flex justify-center -mb-2 overflow-hidden pointer-events-none select-none">
-            <div className="w-56 sm:w-72 h-20 sm:h-28 opacity-[0.27] relative">
-              <svg
-                viewBox="0 0 320 140"
-                className="w-full h-full text-[#9C7942]"
-                fill="none"
-                stroke="currentColor"
-              >
-                {/* Baseline */}
-                <line x1="10" y1="138" x2="310" y2="138" strokeWidth="1.2" />
-
-                {/* Outer Concentric Arches */}
-                <path d="M 20,138 A 140,140 0 0,1 300,138" strokeWidth="1.2" />
-                <path d="M 32,138 A 128,128 0 0,1 288,138" strokeWidth="0.9" strokeDasharray="3 3" />
-                <path d="M 44,138 A 116,116 0 0,1 276,138" strokeWidth="1" />
-
-                {/* Outer Real Lotus Petals Radiating Across 180 Degrees */}
-                {[-80, -60, -40, -20, 0, 20, 40, 60, 80].map((angle, i) => (
-                  <g key={`outer-${i}`} transform={`translate(160, 138) rotate(${angle})`}>
-                    <path
-                      d="M 0,-136 C 9,-115 11,-85 0,-65 C -11,-85 -9,-115 0,-136 Z"
-                      strokeWidth="1.1"
-                    />
-                    <line x1="0" y1="-136" x2="0" y2="-75" strokeWidth="0.8" strokeDasharray="2 2" />
-                  </g>
-                ))}
-
-                {/* Middle Arch Ring */}
-                <path d="M 76,138 A 84,84 0 0,1 244,138" strokeWidth="1.1" />
-                <path d="M 88,138 A 72,72 0 0,1 232,138" strokeWidth="0.8" strokeDasharray="2 2" />
-
-                {/* Inner Radiating Lotus Flower Petals */}
-                {[-60, -40, -20, 0, 20, 40, 60].map((angle, i) => (
-                  <g key={`inner-${i}`} transform={`translate(160, 138) rotate(${angle})`}>
-                    <path
-                      d="M 0,-70 C 7,-56 8,-36 0,-25 C -8,-36 -7,-56 0,-70 Z"
-                      strokeWidth="1"
-                      fill="currentColor"
-                      fillOpacity="0.1"
-                    />
-                  </g>
-                ))}
-
-                {/* Inner Arch Ring and Core */}
-                <path d="M 115,138 A 45,45 0 0,1 205,138" strokeWidth="1.2" />
-                <path d="M 132,138 A 28,28 0 0,1 188,138" strokeWidth="0.9" strokeDasharray="2 2" />
-                <path d="M 146,138 A 14,14 0 0,1 174,138" fill="currentColor" fillOpacity="0.15" />
-                <circle cx="160" cy="138" r="4" fill="currentColor" />
-              </svg>
+          {/* ── 11. ROYAL BLOOMING LOTUS FLOWER WATERMARK AT BOTTOM EDGE ── */}
+          <div className="flex justify-center -mb-5 sm:-mb-8 overflow-hidden pointer-events-none select-none">
+            <div className="w-64 sm:w-80 h-24 sm:h-32 opacity-[0.38] relative">
+              <BottomBloomingLotus className="w-full h-full text-[#9C7942]" />
             </div>
           </div>
         </div>
