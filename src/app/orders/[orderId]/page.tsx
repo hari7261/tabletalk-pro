@@ -249,29 +249,42 @@ export default function OrderDetailPage() {
     const toastId = toast.loading("Generating your high-definition bill PDF...");
 
     try {
-      // Capture the bill card at 3x resolution with clean rendering parameters
-      const canvas = await html2canvas(receiptCardRef.current, {
+      const card = receiptCardRef.current;
+
+      // Capture the bill card directly at 3x resolution without artificial window stretch
+      const canvas = await html2canvas(card, {
         scale: 3,
         useCORS: true,
         allowTaint: true,
         backgroundColor: "#FAF7F2",
         logging: false,
-        windowWidth: 1200,
+        scrollX: 0,
+        scrollY: 0,
       });
 
       const imgData = canvas.toDataURL("image/png");
-      const imgWidth = 210; // A4 standard width in mm
-      const pageHeight = 297; // A4 standard height in mm
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const a4Width = 210;
+      const a4Height = 297;
+
+      // Render the card centered with luxury balanced margins (150mm card width on 210mm paper)
+      const cardWidthMm = 150;
+      const cardHeightMm = (canvas.height * cardWidthMm) / canvas.width;
+      const isMultiPageOrLong = cardHeightMm > a4Height - 24;
 
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "mm",
-        format: imgHeight > pageHeight ? [imgWidth, imgHeight + 10] : "a4",
+        format: isMultiPageOrLong ? [a4Width, cardHeightMm + 24] : "a4",
       });
 
-      const positionY = imgHeight > pageHeight ? 5 : Math.max(5, (pageHeight - imgHeight) / 2);
-      pdf.addImage(imgData, "PNG", 0, positionY, imgWidth, imgHeight, undefined, "FAST");
+      const posX = (a4Width - cardWidthMm) / 2;
+      const posY = isMultiPageOrLong ? 12 : Math.max(10, (a4Height - cardHeightMm) / 2);
+
+      // Warm parchment page fill matching the bill
+      pdf.setFillColor(250, 247, 242);
+      pdf.rect(0, 0, a4Width, isMultiPageOrLong ? cardHeightMm + 24 : a4Height, "F");
+
+      pdf.addImage(imgData, "PNG", posX, posY, cardWidthMm, cardHeightMm, undefined, "FAST");
 
       const sanitizedRestName = (restaurant?.name || "Restaurant")
         .replace(/[^a-zA-Z0-9]/g, "_")
@@ -429,7 +442,7 @@ export default function OrderDetailPage() {
             fontFamily: "'Plus Jakarta Sans', sans-serif",
             color: "#1C1814",
           }}
-          className="relative rounded-2xl sm:rounded-3xl p-5 sm:p-9 shadow-[0_12px_45px_rgba(0,0,0,0.07)] border border-[#E3D9C6] overflow-hidden"
+          className="relative w-full max-w-[480px] mx-auto rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-[0_12px_45px_rgba(0,0,0,0.07)] border border-[#E3D9C6] overflow-hidden"
         >
           {/* Subtle Paper Texture Noise overlay */}
           <div
