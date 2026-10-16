@@ -81,14 +81,19 @@ const SHORT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
  * falls back to a bounded client-side scan so everything keeps working pre-migration.
  */
 export async function resolveShortOrderCode(cleanCode: string): Promise<string | null> {
-  if (SHORT_UUID_RE.test(cleanCode)) return cleanCode;
+  const norm = cleanCode.toLowerCase().trim();
+  if (SHORT_UUID_RE.test(norm)) return norm;
 
-  const { data: byCode, error } = await (supabase.from("orders") as any)
-    .select("id")
-    .eq("short_code", cleanCode)
-    .limit(1);
+  try {
+    const { data: byCode, error } = await (supabase.from("orders") as any)
+      .select("id")
+      .eq("short_code", norm)
+      .limit(1);
 
-  if (!error && byCode && byCode.length > 0) return (byCode[0] as { id: string }).id;
+    if (!error && byCode && byCode.length > 0) return (byCode[0] as { id: string }).id;
+  } catch {
+    // column may not exist yet, proceed to fallback scan
+  }
 
   const { data: recent, error: scanErr } = await (supabase.from("orders") as any)
     .select("id")
@@ -97,8 +102,139 @@ export async function resolveShortOrderCode(cleanCode: string): Promise<string |
 
   if (scanErr || !recent) return null;
 
-  const match = (recent as { id: string }[]).find((o) => String(o.id).toLowerCase().startsWith(cleanCode));
+  const match = (recent as { id: string }[]).find((o) => {
+    const rowId = String(o.id).toLowerCase();
+    return rowId === norm || rowId.startsWith(norm) || rowId.slice(0, 6) === norm;
+  });
   return match ? match.id : null;
+}
+
+export interface DetailedOrderItem {
+  id?: string;
+  name: string;
+  qty: number;
+  unitPrice: number;
+  optionsPrice: number;
+  lineTotal: number;
+  options?: string[];
+}
+
+export interface DetailedOrderReceipt {
+  id: string;
+  rawId: string;
+  tableNumber: string;
+  kitchenStage: KitchenStage;
+  paymentStatus: PaymentStatus;
+  paymentMethod: string;
+  createdAt: string;
+  rawCreatedAt: string;
+  subtotal: number;
+  discount: number;
+  tax: number;
+  grandTotal: number;
+  items: DetailedOrderItem[];
+  itemsSummary: string;
+  hasReviewed: boolean;
+}
+
+export async function fetchOrderReceipt(orderIdentifier: string): Promise<DetailedOrderReceipt | null> {
+  try {
+    if (!orderIdentifier) return null;
+
+    let decoded = "";
+    try {
+      decoded = decodeURIComponent(orderIdentifier);
+    } catch {
+      decoded = orderIdentifier;
+    }
+
+    const cleanId = decoded.replace(/^[#%23]+/, "").trim().toLowerCase();
+    if (!cleanId) return null;
+
+    const resolvedId = await resolveShortOrderCode(cleanId);
+    if (!resolvedId) return null;
+
+    const { data: o, error } = await (supabase.from("orders") as any)
+      .select(`
+        id,
+        table_number,
+        subtotal,
+        discount,
+        tax,
+        grand_total,
+        kitchen_stage,
+        payment_status,
+        payment_method,
+        created_at,
+        order_items (
+          id,
+          item_title,
+          quantity,
+          unit_price,
+          options_price,
+          line_total,
+          selected_options
+        ),
+        reviews (
+          id
+        )
+      `)
+      .eq("id", resolvedId)
+      .maybeSingle();
+
+    if (error || !o) return null;
+
+    const items: DetailedOrderItem[] = (o.order_items || []).map((i: any) => ({
+      id: i.id,
+      name: i.item_title,
+      qty: i.quantity,
+      unitPrice: Number(i.unit_price || 0),
+      optionsPrice: Number(i.options_price || 0),
+      lineTotal: Number(
+        i.line_total ||
+          (Number(i.unit_price || 0) + Number(i.options_price || 0)) * i.quantity
+      ),
+      options: i.selected_options || [],
+    }));
+
+    const itemsSummary = items.map((i) => `${i.name} ×${i.qty}`).join(", ");
+    const hasReviewed = Array.isArray(o.reviews) ? o.reviews.length > 0 : Boolean(o.reviews);
+
+    const createdDate = new Date(o.created_at);
+    const formattedDate = createdDate.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const grandTotal = Number(o.grand_total || 0);
+    const subtotal = o.subtotal ? Number(o.subtotal) : grandTotal;
+    const discount = o.discount ? Number(o.discount) : 0;
+    const tax = o.tax ? Number(o.tax) : 0;
+
+    return {
+      id: `#${o.id.slice(0, 6).toUpperCase()}`,
+      rawId: o.id,
+      tableNumber: o.table_number,
+      kitchenStage: o.kitchen_stage as KitchenStage,
+      paymentStatus: o.payment_status as PaymentStatus,
+      paymentMethod: o.payment_method,
+      createdAt: formattedDate,
+      rawCreatedAt: o.created_at,
+      subtotal,
+      discount,
+      tax,
+      grandTotal,
+      items,
+      itemsSummary: itemsSummary || "Dine-in items",
+      hasReviewed,
+    };
+  } catch (err) {
+    console.error("Error fetching order receipt:", err);
+    return null;
+  }
 }
 
 export type StageUpdateResult = { success: boolean; error?: string };

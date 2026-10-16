@@ -5,12 +5,12 @@ import { CartProvider } from "@/lib/cart-store";
 import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
-  title: "Saffron OS — QR Scan & Order for Restaurants",
-  description: "Contactless QR dine-in ordering, live kitchen tracking and a full restaurant dashboard.",
-  authors: [{ name: "Saffron OS" }],
+  title: "TableTalk Pro — Smart QR Scan & Dine-In Ordering",
+  description: "Contactless QR dine-in ordering, live kitchen display, stock management, and real-time customer feedback.",
+  authors: [{ name: "TableTalk Pro" }],
   openGraph: {
-    title: "Saffron OS — QR Scan & Order for Restaurants",
-    description: "Contactless QR dine-in ordering, live kitchen tracking and a full restaurant dashboard.",
+    title: "TableTalk Pro — Smart QR Scan & Dine-In Ordering",
+    description: "Contactless QR dine-in ordering, live kitchen display, stock management, and real-time customer feedback.",
     type: "website",
   },
 };
@@ -27,7 +27,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         />
       </head>
       <body>

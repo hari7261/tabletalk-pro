@@ -2,22 +2,167 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronLeft, Star, MessageSquareText, CheckCircle2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ChevronLeft,
+  Star,
+  MessageSquareText,
+  CheckCircle2,
+  Printer,
+  Receipt,
+  Download,
+  Share2,
+  Clock,
+  Loader2,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 import { CustomerShell } from "@/components/food/CustomerShell";
 import { useAuth } from "@/lib/auth-store";
 import { inr } from "@/lib/menu-data";
-import { fetchCustomerOrders, submitOrderReview, type CustomerOrderHistoryItem } from "@/lib/services/orders";
+import {
+  fetchOrderReceipt,
+  submitOrderReview,
+  type DetailedOrderReceipt,
+} from "@/lib/services/orders";
+import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
+
+// 5-Petal Botanical Saffron / Lotus Crown Flower matching reference image
+function LotusFlower({ className = "w-11 h-7 text-[#A37B3E]" }: { className?: string }) {
+  return (
+    <svg viewBox="-55 -62 110 68" className={className} fill="currentColor">
+      {/* Central Tall Petal */}
+      <path d="M 0,-58 C 8.5,-42 9.5,-18 0,-2 C -9.5,-18 -8.5,-42 0,-58 Z" />
+
+      {/* Left Mid Petal */}
+      <g transform="rotate(-26)">
+        <path d="M 0,-53 C 8,-38 9,-16 0,-2 C -9,-16 -8,-38 0,-53 Z" />
+      </g>
+
+      {/* Right Mid Petal */}
+      <g transform="rotate(26)">
+        <path d="M 0,-53 C 8,-38 9,-16 0,-2 C -9,-16 -8,-38 0,-53 Z" />
+      </g>
+
+      {/* Left Outer Petal */}
+      <g transform="rotate(-52)">
+        <path d="M 0,-44 C 7.5,-30 8.5,-14 0,-2 C -8.5,-14 -7.5,-30 0,-44 Z" />
+      </g>
+
+      {/* Right Outer Petal */}
+      <g transform="rotate(52)">
+        <path d="M 0,-44 C 7.5,-30 8.5,-14 0,-2 C -8.5,-14 -7.5,-30 0,-44 Z" />
+      </g>
+
+      {/* Calyx stem base bead */}
+      <circle cx="0" cy="1.5" r="2.2" />
+    </svg>
+  );
+}
+
+// Authentic Multi-Layer Blooming Royal Lotus Flower Watermark matching reference image
+function BottomBloomingLotus({ className = "w-full h-full text-[#9C7942]" }: { className?: string }) {
+  // Outer layer grand blooming lotus petals (11 angles)
+  const outerAngles = [-75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75];
+  // Mid layer blooming petals (10 angles, staggered)
+  const midAngles = [-67.5, -52.5, -37.5, -22.5, -7.5, 7.5, 22.5, 37.5, 52.5, 67.5];
+  // Inner layer young lotus petals (7 angles)
+  const innerAngles = [-54, -36, -18, 0, 18, 36, 54];
+
+  return (
+    <svg viewBox="0 0 360 160" className={className} fill="none" stroke="currentColor">
+      {/* ── Baseline Stem & Calyx Pad ── */}
+      <line x1="15" y1="158" x2="345" y2="158" strokeWidth="1.2" />
+
+      {/* Baseline unfurling lotus leaves / pads */}
+      <path
+        d="M 180,158 C 130,150 80,155 35,158 C 80,147 130,150 180,158 Z"
+        fill="currentColor"
+        fillOpacity="0.12"
+        strokeWidth="0.8"
+      />
+      <path
+        d="M 180,158 C 230,150 280,155 325,158 C 280,147 230,150 180,158 Z"
+        fill="currentColor"
+        fillOpacity="0.12"
+        strokeWidth="0.8"
+      />
+
+      {/* ── Concentric Halo & Garland Arcs ── */}
+      <path d="M 30,158 A 150,150 0 0,1 330,158" strokeWidth="1.1" strokeDasharray="3 3" opacity="0.6" />
+      <path d="M 50,158 A 130,130 0 0,1 310,158" strokeWidth="0.8" opacity="0.5" />
+      <path d="M 85,158 A 95,95 0 0,1 275,158" strokeWidth="1" strokeDasharray="2 2" opacity="0.7" />
+      <path d="M 115,158 A 65,65 0 0,1 245,158" strokeWidth="1" opacity="0.8" />
+
+      {/* ── Layer 1: Grand Outer Blooming Lotus Petals ── */}
+      {outerAngles.map((deg, i) => (
+        <g key={`outer-${i}`} transform={`translate(180, 158) rotate(${deg})`}>
+          {/* Petal contour with pointed arch tip and gentle belly */}
+          <path
+            d="M 0,-146 C 17,-122 19,-80 0,-38 C -19,-80 -17,-122 0,-146 Z"
+            strokeWidth="1.15"
+            fill="currentColor"
+            fillOpacity="0.06"
+          />
+          {/* Central Petal Vein Spine */}
+          <line x1="0" y1="-144" x2="0" y2="-45" strokeWidth="0.8" strokeDasharray="2 2" />
+          {/* Delicate Petal Droplet Finial */}
+          <circle cx="0" cy="-151" r="1.5" fill="currentColor" stroke="none" />
+        </g>
+      ))}
+
+      {/* ── Layer 2: Mid Blooming Lotus Petals (Staggered) ── */}
+      {midAngles.map((deg, i) => (
+        <g key={`mid-${i}`} transform={`translate(180, 158) rotate(${deg})`}>
+          <path
+            d="M 0,-112 C 14,-92 16,-62 0,-26 C -16,-62 -14,-92 0,-112 Z"
+            strokeWidth="1.05"
+            fill="currentColor"
+            fillOpacity="0.09"
+          />
+          <line x1="0" y1="-110" x2="0" y2="-32" strokeWidth="0.75" />
+          <circle cx="0" cy="-116" r="1.2" fill="currentColor" stroke="none" />
+        </g>
+      ))}
+
+      {/* ── Layer 3: Inner Young Lotus Petals ── */}
+      {innerAngles.map((deg, i) => (
+        <g key={`inner-${i}`} transform={`translate(180, 158) rotate(${deg})`}>
+          <path
+            d="M 0,-76 C 12,-60 13,-38 0,-16 C -13,-38 -12,-60 0,-76 Z"
+            strokeWidth="1.1"
+            fill="currentColor"
+            fillOpacity="0.14"
+          />
+          <line x1="0" y1="-74" x2="0" y2="-20" strokeWidth="0.75" />
+        </g>
+      ))}
+
+      {/* ── Layer 4: Receptacle / Seed Pod & Calyx Core ── */}
+      <path d="M 148,158 A 32,32 0 0,1 212,158" strokeWidth="1.2" />
+      <path d="M 158,158 A 22,22 0 0,1 202,158" strokeWidth="0.9" strokeDasharray="2 2" />
+      <path d="M 168,158 A 12,12 0 0,1 192,158" fill="currentColor" fillOpacity="0.2" strokeWidth="1" />
+      {/* Golden Seed Dots */}
+      {[-12, -6, 0, 6, 12].map((offset, i) => (
+        <circle key={`seed-${i}`} cx={180 + offset} cy={154} r="1" fill="currentColor" stroke="none" />
+      ))}
+      <circle cx="180" cy="158" r="3.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 export default function OrderDetailPage() {
   const params = useParams();
-  const orderId = params.orderId as string;
+  const rawParamId = (params.orderId as string) || "";
   const { user } = useAuth();
+  const receiptCardRef = useRef<HTMLDivElement>(null);
 
-  const [order, setOrder] = useState<CustomerOrderHistoryItem | null>(null);
+  const [order, setOrder] = useState<DetailedOrderReceipt | null>(null);
+  const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   // Review state
   const [rating, setRating] = useState(5);
@@ -28,17 +173,33 @@ export default function OrderDetailPage() {
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
-    fetchCustomerOrders(user?.id).then((orders) => {
-      const match = orders.find(
-        (o) => o.id.replace("#", "").toLowerCase() === orderId.toLowerCase() || o.rawId === orderId
-      );
-      if (match) {
-        setOrder(match);
-        setSubmitted(match.hasReviewed);
+    fetchRestaurantInfo().then((info) => setRestaurant(info));
+  }, []);
+
+  useEffect(() => {
+    if (!rawParamId) {
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoading(true);
+
+    fetchOrderReceipt(rawParamId).then((receipt) => {
+      if (!isMounted) return;
+      if (receipt) {
+        setOrder(receipt);
+        setSubmitted(receipt.hasReviewed);
+      } else {
+        setOrder(null);
       }
       setLoading(false);
     });
-  }, [orderId, user]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [rawParamId]);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,11 +208,17 @@ export default function OrderDetailPage() {
       return;
     }
 
+    if (!order) return;
+
     setSubmitting(true);
     const res = await submitOrderReview({
-      orderId: order?.id || `#${orderId}`,
+      orderId: order.rawId,
       customerId: user?.id,
-      customerName: user?.user_metadata?.name || user?.email?.split("@")[0] || "Dine-in Guest",
+      customerName:
+        user?.user_metadata?.name ||
+        user?.user_metadata?.full_name ||
+        user?.email?.split("@")[0] ||
+        "Dine-in Guest",
       rating,
       foodQualityRating: foodRating,
       serviceRating,
@@ -64,14 +231,99 @@ export default function OrderDetailPage() {
       return;
     }
 
-    toast.success("Thank you for your review!");
+    toast.success("Thank you for your feedback!");
     setSubmitted(true);
+  };
+
+  const handlePrint = () => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!receiptCardRef.current || !order) return;
+
+    setDownloadingPdf(true);
+    const toastId = toast.loading("Generating your high-definition bill PDF...");
+
+    try {
+      // Capture the bill card at 3x resolution with clean rendering parameters
+      const canvas = await html2canvas(receiptCardRef.current, {
+        scale: 3,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#FAF7F2",
+        logging: false,
+        windowWidth: 1200,
+      });
+
+      const imgData = canvas.toDataURL("image/png");
+      const imgWidth = 210; // A4 standard width in mm
+      const pageHeight = 297; // A4 standard height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: imgHeight > pageHeight ? [imgWidth, imgHeight + 10] : "a4",
+      });
+
+      const positionY = imgHeight > pageHeight ? 5 : Math.max(5, (pageHeight - imgHeight) / 2);
+      pdf.addImage(imgData, "PNG", 0, positionY, imgWidth, imgHeight, undefined, "FAST");
+
+      const sanitizedRestName = (restaurant?.name || "Restaurant")
+        .replace(/[^a-zA-Z0-9]/g, "_")
+        .replace(/_+/g, "_");
+      const cleanOrderId = order.id.replace("#", "");
+      const fileName = `${sanitizedRestName}_Bill_${cleanOrderId}.pdf`;
+
+      pdf.save(fileName);
+      toast.success("Bill PDF downloaded successfully!", {
+        id: toastId,
+        description: `Saved as ${fileName}`,
+      });
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      toast.error("Could not generate PDF", {
+        id: toastId,
+        description: "Please use Print Bill as a fallback.",
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  const handleShare = async () => {
+    if (typeof window === "undefined") return;
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${restaurant?.name || "Restaurant"} Bill - ${order?.id}`,
+          text: `Dine-in bill for Table ${order?.tableNumber} (${order?.id})`,
+          url,
+        });
+      } catch {
+        // user dismissed share sheet
+      }
+    } else {
+      navigator.clipboard.writeText(url).then(() => {
+        toast.success("Receipt link copied to clipboard!");
+      });
+    }
   };
 
   if (loading) {
     return (
       <CustomerShell>
-        <div className="py-12 text-center text-sm text-muted-foreground">Loading order receipt...</div>
+        <div className="py-24 text-center">
+          <div className="mx-auto size-12 rounded-2xl bg-amber-500/10 text-amber-600 grid place-items-center animate-spin mb-4">
+            <Clock className="size-6" />
+          </div>
+          <p className="text-sm font-semibold">Generating your order receipt...</p>
+          <p className="text-xs text-muted-foreground mt-1">Retrieving verified dining records...</p>
+        </div>
       </CustomerShell>
     );
   }
@@ -79,12 +331,28 @@ export default function OrderDetailPage() {
   if (!order) {
     return (
       <CustomerShell>
-        <div className="mx-auto max-w-md py-16 text-center">
+        <div className="mx-auto max-w-md py-16 text-center px-4">
+          <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-destructive/10 text-destructive mb-4">
+            <Receipt className="size-8" />
+          </div>
           <h1 className="text-xl font-bold">Order not found</h1>
-          <p className="mt-2 text-xs text-muted-foreground">The requested order receipt does not exist.</p>
-          <Link href="/orders" className="press mt-6 inline-flex rounded-full bg-primary px-6 py-2.5 text-xs font-semibold text-primary-foreground">
-            Back to history
-          </Link>
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+            We couldn&apos;t locate an order with code &quot;{rawParamId}&quot;. Please verify the order number or check your live track status.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/track"
+              className="press inline-flex rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm hover:opacity-90"
+            >
+              Track Live Order
+            </Link>
+            <Link
+              href="/menu"
+              className="press inline-flex rounded-full border border-border bg-card px-5 py-2.5 text-xs font-semibold hover:bg-surface"
+            >
+              Back to Menu
+            </Link>
+          </div>
         </div>
       </CustomerShell>
     );
@@ -92,52 +360,422 @@ export default function OrderDetailPage() {
 
   return (
     <CustomerShell>
-      <header className="flex items-center gap-3 px-4 pb-2 pt-6">
-        <Link href="/orders" aria-label="Back" className="press grid size-10 place-items-center rounded-full bg-card">
-          <ChevronLeft className="size-5" />
-        </Link>
-        <div>
-          <h1 className="text-xl font-bold">Receipt {order.id}</h1>
-          <p className="text-xs text-muted-foreground">Table {order.tableNumber} · {order.createdAt}</p>
+      {/* Top Header & Actions Bar */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-4 pb-4 pt-6 max-w-lg mx-auto">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/orders"
+            aria-label="Back to orders"
+            className="press grid size-10 place-items-center rounded-full bg-card border border-border hover:bg-surface transition-colors shrink-0"
+          >
+            <ChevronLeft className="size-5" />
+          </Link>
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight">Tax Invoice & Bill</h1>
+            <p className="text-xs text-muted-foreground">
+              Order {order.id} · Table {order.tableNumber}
+            </p>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end">
+          <button
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="press inline-flex items-center gap-1.5 rounded-full bg-[#1C1814] text-[#FAF7F2] px-4 py-2 text-xs font-semibold shadow-md hover:bg-[#2F2923] transition-colors disabled:opacity-70"
+            title="Download PDF with Watermark"
+          >
+            {downloadingPdf ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin" />
+                <span>Exporting...</span>
+              </>
+            ) : (
+              <>
+                <Download className="size-3.5 text-[#C5A059]" />
+                <span>Download Bill PDF</span>
+              </>
+            )}
+          </button>
+
+          <button
+            onClick={handlePrint}
+            className="press grid size-9 place-items-center rounded-full border border-border bg-card hover:bg-surface transition-colors"
+            title="Print bill"
+          >
+            <Printer className="size-4 text-muted-foreground" />
+          </button>
+
+          <button
+            onClick={handleShare}
+            className="press grid size-9 place-items-center rounded-full border border-border bg-card hover:bg-surface transition-colors"
+            title="Share receipt link"
+          >
+            <Share2 className="size-4 text-muted-foreground" />
+          </button>
         </div>
       </header>
 
-      <div className="mx-auto max-w-2xl space-y-4 px-4 pt-4">
-        <div className="surface-card p-5">
-          <div className="flex items-center justify-between border-b border-border pb-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</p>
-              <p className="mt-0.5 text-base font-bold capitalize text-primary">{order.kitchenStage}</p>
+      {/* Main Container */}
+      <div className="mx-auto max-w-lg px-3 sm:px-4 pb-16 space-y-6">
+        {/* ── THE LUXURY WATERMARKED BILL CARD (MATCHING USER REFERENCE IMAGE) ── */}
+        <div
+          ref={receiptCardRef}
+          id="receipt-print-area"
+          style={{
+            backgroundColor: "#FAF7F2",
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            color: "#1C1814",
+          }}
+          className="relative rounded-2xl sm:rounded-3xl p-5 sm:p-9 shadow-[0_12px_45px_rgba(0,0,0,0.07)] border border-[#E3D9C6] overflow-hidden"
+        >
+          {/* Subtle Paper Texture Noise overlay */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.03]"
+            style={{
+              backgroundImage: `radial-gradient(#000 1px, transparent 1px)`,
+              backgroundSize: "16px 16px",
+            }}
+          />
+
+          {/* ── 1. Top Crown Saffron / Lotus Motif ── */}
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
+            <LotusFlower className="w-10 sm:w-12 h-6 sm:h-7 text-[#A37B3E]" />
+            <div className="h-[1px] w-10 sm:w-16 bg-[#D4C3A3]" />
+          </div>
+
+          {/* ── 2. Brand Name & Header ── */}
+          <div className="text-center">
+            <h2
+              style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', Georgia, serif" }}
+              className="text-2xl sm:text-4xl font-bold tracking-tight text-[#1E1915] flex items-center justify-center gap-1.5"
+            >
+              <span>{restaurant?.name || "Saffron & Co."}</span>
+              <span className="size-1.5 sm:size-2 rounded-full bg-[#B8860B] inline-block mb-1" />
+            </h2>
+            <p className="mt-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-[#4A3F33]">
+              {restaurant?.tagline || "MODERN INDIAN KITCHEN & CAFÉ"}
+            </p>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-[#6F6050] font-normal">
+              {restaurant?.address || "12 Church Street, Bengaluru"}
+            </p>
+          </div>
+
+          {/* ── 3. Section Header: VERIFIED DINE-IN RECEIPT ── */}
+          <div className="flex items-center gap-2 sm:gap-3 my-5 sm:my-6">
+            <div className="h-[1px] flex-1 bg-[#D8C7A8]" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#2C241D] text-center">
+              VERIFIED DINE-IN RECEIPT
+            </span>
+            <div className="h-[1px] flex-1 bg-[#D8C7A8]" />
+          </div>
+
+          {/* ── 4. 2-Column Metadata Grid ── */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-4 pb-5 sm:pb-6 border-b border-[#D8C7A8]">
+            {/* Left Column */}
+            <div className="space-y-3.5 pr-2 sm:pr-3 border-r border-[#D8C7A8]">
+              {/* Order ID */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2-3 2-3-2Z" />
+                    <line x1="8" y1="7" x2="16" y2="7" />
+                    <line x1="8" y1="12" x2="16" y2="12" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    ORDER ID
+                  </p>
+                  <p className="text-xs sm:text-base font-extrabold text-[#1A1613] tracking-tight truncate">
+                    {order.id}
+                  </p>
+                </div>
+              </div>
+
+              {/* Date & Time */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    DATE & TIME
+                  </p>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#1A1613] leading-snug">
+                    {order.createdAt}
+                  </p>
+                </div>
+              </div>
+
+              {/* Payment Status */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <line x1="2" y1="10" x2="22" y2="10" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    PAYMENT STATUS
+                  </p>
+                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613]">
+                    {order.paymentStatus}
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="text-right">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Payment</p>
-              <p className="mt-0.5 text-base font-bold capitalize">{order.paymentStatus} ({order.paymentMethod})</p>
+
+            {/* Right Column */}
+            <div className="space-y-3.5 pl-2 sm:pl-3">
+              {/* Table Seating */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 6h16v4H4z" />
+                    <path d="M6 10v9M18 10v9M9 6V3M15 6V3" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    TABLE SEATING
+                  </p>
+                  <p className="text-xs sm:text-base font-extrabold text-[#1A1613] truncate">
+                    Table {order.tableNumber}
+                  </p>
+                </div>
+              </div>
+
+              {/* Preparation Stage */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M6 18h12v3H6z" />
+                    <path d="M6 14a4 4 0 0 1-2-3.5A4 4 0 0 1 8 7a4 4 0 0 1 8 0 4 4 0 0 1 4 3.5A4 4 0 0 1 18 14H6Z" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    PREPARATION STAGE
+                  </p>
+                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613]">
+                    {order.kitchenStage}
+                  </p>
+                </div>
+              </div>
+
+              {/* Payment Mode */}
+              <div className="flex items-start gap-2 sm:gap-3">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="2" y="6" width="20" height="12" rx="2" />
+                    <circle cx="12" cy="12" r="2" />
+                    <line x1="6" y1="12" x2="6.01" y2="12" />
+                    <line x1="18" y1="12" x2="18.01" y2="12" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
+                    PAYMENT MODE
+                  </p>
+                  <p className="text-xs sm:text-xs font-bold text-[#1A1613] truncate">
+                    {order.paymentMethod === "counter" ? "Counter / Cash" : "Online / UPI"}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground">Order Items</p>
-            <p className="text-sm font-medium">{order.itemsSummary}</p>
+          {/* ── 5. Section Header: ITEMIZED ORDER SUMMARY ── */}
+          <div className="flex items-center gap-2 sm:gap-3 my-5 sm:my-6">
+            <div className="h-[1px] flex-1 bg-[#D8C7A8]" />
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#2C241D] text-center">
+              ITEMIZED ORDER SUMMARY
+            </span>
+            <div className="h-[1px] flex-1 bg-[#D8C7A8]" />
           </div>
 
-          <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
-            <span className="font-semibold">Grand Total</span>
-            <span className="text-xl font-bold">{inr(order.grandTotal)}</span>
+          {/* ── 6. Itemized Dishes List ── */}
+          <div className="space-y-2.5">
+            {/* Table Header */}
+            <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-extrabold uppercase tracking-widest text-[#7A6C5D] pb-1 border-b border-[#E5DAC6]">
+              <span>ITEM</span>
+              <span>AMOUNT</span>
+            </div>
+
+            {/* Rows */}
+            {order.items.map((item, idx) => (
+              <div
+                key={idx}
+                className="flex items-start justify-between text-xs sm:text-sm pt-1 pb-1.5 border-b border-[#EFE8DA] last:border-0"
+              >
+                <div className="pr-3 min-w-0">
+                  <p className="font-semibold text-[#1F1914] leading-snug">
+                    {item.name}{" "}
+                    <span className="text-[11px] sm:text-xs font-normal text-[#7A6C5D] whitespace-nowrap">
+                      × {item.qty}
+                    </span>
+                  </p>
+                  {item.options && item.options.length > 0 && (
+                    <p className="text-[10px] sm:text-[11px] text-[#8C7A68] mt-0.5">
+                      {item.options.join(", ")}
+                    </p>
+                  )}
+                </div>
+                <span className="font-bold text-[#1F1914] shrink-0 text-xs sm:text-sm pl-2">
+                  {inr(item.lineTotal)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* ── 7. Financial Subtotals ── */}
+          <div className="mt-4 pt-3 space-y-1.5 border-t border-[#D8C7A8] text-xs">
+            <div className="flex justify-between items-center text-[#4A3F33]">
+              <span className="font-medium text-[11px] sm:text-xs">Item Subtotal</span>
+              <span className="font-bold text-[#1A1613] text-xs sm:text-sm">{inr(order.subtotal)}</span>
+            </div>
+
+            {order.discount > 0 && (
+              <div className="flex justify-between items-center text-emerald-700">
+                <span className="font-medium text-[11px] sm:text-xs">Discount Applied</span>
+                <span className="font-bold text-xs sm:text-sm">-{inr(order.discount)}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between items-center text-[#4A3F33]">
+              <span className="font-medium text-[11px] sm:text-xs">Taxes & GST (5%)</span>
+              <span className="font-bold text-[#1A1613] text-xs sm:text-sm">{inr(order.tax)}</span>
+            </div>
+          </div>
+
+          {/* ── 8. GRAND TOTAL LUXURY BANNER (MATCHING REFERENCE IMAGE) ── */}
+          <div className="mt-5 relative">
+            <div
+              style={{
+                backgroundColor: "#E2D3BE",
+                borderColor: "#B89C79",
+              }}
+              className="rounded-xl border-2 p-3 sm:p-4 flex items-center justify-between shadow-inner relative overflow-hidden"
+            >
+              {/* Corner Notches */}
+              <div className="absolute top-1 left-1 size-1.5 border-t border-l border-[#8A6F4E]" />
+              <div className="absolute top-1 right-1 size-1.5 border-t border-r border-[#8A6F4E]" />
+              <div className="absolute bottom-1 left-1 size-1.5 border-b border-l border-[#8A6F4E]" />
+              <div className="absolute bottom-1 right-1 size-1.5 border-b border-r border-[#8A6F4E]" />
+
+              <span className="text-[11px] sm:text-xs font-extrabold text-[#241C15] uppercase tracking-[0.16em] sm:tracking-[0.2em] pl-1 sm:pl-2">
+                GRAND TOTAL
+              </span>
+              <span
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                className="text-xl sm:text-3xl font-extrabold text-[#17120D] pr-1 sm:pr-2 tracking-tight"
+              >
+                {inr(order.grandTotal)}
+              </span>
+            </div>
+          </div>
+
+          {/* ── 9. Footer Note with Lotus & Diamond ── */}
+          <div className="mt-7 text-center relative z-10">
+            <div className="flex justify-center mb-1.5">
+              <LotusFlower className="w-8 sm:w-9 h-5 sm:h-6 text-[#A37B3E]" />
+            </div>
+
+            <p
+              style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}
+              className="text-base sm:text-lg italic text-[#2D241C] font-semibold tracking-wide"
+            >
+              Thank you for dining with us!
+            </p>
+            <p className="mt-0.5 text-[10px] sm:text-[11px] text-[#6E5F50] font-normal">
+              Please retain this receipt for your records.
+            </p>
+            <div className="mt-1 text-[#A37B3E] text-xs">◆</div>
+          </div>
+
+          {/* ── 10. CLEAN & PROPERLY ALIGNED BOTTOM MANDALA WATERMARK ── */}
+          {/* Framed Lower Boundary Line */}
+          <div className="mt-4 pt-2 flex items-center justify-center relative">
+            <div className="h-[1px] w-full bg-[#D8C7A8]" />
+          </div>
+
+          {/* Sunrise Mandala Watermark Centered Along Bottom Edge */}
+          <div className="flex justify-center -mb-2 overflow-hidden pointer-events-none select-none">
+            <div className="w-56 sm:w-72 h-20 sm:h-28 opacity-[0.27] relative">
+              <svg
+                viewBox="0 0 320 140"
+                className="w-full h-full text-[#9C7942]"
+                fill="none"
+                stroke="currentColor"
+              >
+                {/* Baseline */}
+                <line x1="10" y1="138" x2="310" y2="138" strokeWidth="1.2" />
+
+                {/* Outer Concentric Arches */}
+                <path d="M 20,138 A 140,140 0 0,1 300,138" strokeWidth="1.2" />
+                <path d="M 32,138 A 128,128 0 0,1 288,138" strokeWidth="0.9" strokeDasharray="3 3" />
+                <path d="M 44,138 A 116,116 0 0,1 276,138" strokeWidth="1" />
+
+                {/* Outer Real Lotus Petals Radiating Across 180 Degrees */}
+                {[-80, -60, -40, -20, 0, 20, 40, 60, 80].map((angle, i) => (
+                  <g key={`outer-${i}`} transform={`translate(160, 138) rotate(${angle})`}>
+                    <path
+                      d="M 0,-136 C 9,-115 11,-85 0,-65 C -11,-85 -9,-115 0,-136 Z"
+                      strokeWidth="1.1"
+                    />
+                    <line x1="0" y1="-136" x2="0" y2="-75" strokeWidth="0.8" strokeDasharray="2 2" />
+                  </g>
+                ))}
+
+                {/* Middle Arch Ring */}
+                <path d="M 76,138 A 84,84 0 0,1 244,138" strokeWidth="1.1" />
+                <path d="M 88,138 A 72,72 0 0,1 232,138" strokeWidth="0.8" strokeDasharray="2 2" />
+
+                {/* Inner Radiating Lotus Flower Petals */}
+                {[-60, -40, -20, 0, 20, 40, 60].map((angle, i) => (
+                  <g key={`inner-${i}`} transform={`translate(160, 138) rotate(${angle})`}>
+                    <path
+                      d="M 0,-70 C 7,-56 8,-36 0,-25 C -8,-36 -7,-56 0,-70 Z"
+                      strokeWidth="1"
+                      fill="currentColor"
+                      fillOpacity="0.1"
+                    />
+                  </g>
+                ))}
+
+                {/* Inner Arch Ring and Core */}
+                <path d="M 115,138 A 45,45 0 0,1 205,138" strokeWidth="1.2" />
+                <path d="M 132,138 A 28,28 0 0,1 188,138" strokeWidth="0.9" strokeDasharray="2 2" />
+                <path d="M 146,138 A 14,14 0 0,1 174,138" fill="currentColor" fillOpacity="0.15" />
+                <circle cx="160" cy="138" r="4" fill="currentColor" />
+              </svg>
+            </div>
           </div>
         </div>
 
-        {/* Review Submission Card */}
-        <div className="surface-card p-5">
-          <h2 className="flex items-center gap-2 text-base font-bold">
-            <MessageSquareText className="size-5 text-primary" /> Rate & Review your experience
+        {/* ── 11. Review & Feedback Section (Below the Bill) ── */}
+        <div className="surface-card p-4 sm:p-6 rounded-2xl border border-border shadow-sm">
+          <h2 className="flex items-center gap-2 text-sm sm:text-base font-bold">
+            <MessageSquareText className="size-4 sm:size-5 text-primary" /> Share your dining feedback
           </h2>
 
           {submitted ? (
-            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-warm p-4 text-sm text-foreground">
-              <CheckCircle2 className="size-6 text-success" />
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-warm p-4 text-xs sm:text-sm text-foreground">
+              <CheckCircle2 className="size-5 sm:size-6 text-success shrink-0" />
               <div>
-                <p className="font-semibold">Review submitted</p>
-                <p className="text-xs text-muted-foreground">Thank you! Your feedback helps us maintain top quality.</p>
+                <p className="font-semibold">Review recorded</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Thank you! Your rating and comments have been shared with the kitchen and manager.
+                </p>
               </div>
             </div>
           ) : (
@@ -152,13 +790,17 @@ export default function OrderDetailPage() {
                       onClick={() => setRating(star)}
                       className="press p-1 text-accent"
                     >
-                      <Star className={`size-7 ${star <= rating ? "fill-accent" : "text-border"}`} />
+                      <Star
+                        className={`size-6 sm:size-7 ${
+                          star <= rating ? "fill-accent text-accent" : "text-border"
+                        }`}
+                      />
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="text-xs font-semibold text-muted-foreground">Food Quality</label>
                   <div className="mt-1 flex gap-1">
@@ -169,14 +811,20 @@ export default function OrderDetailPage() {
                         onClick={() => setFoodRating(star)}
                         className="press p-0.5"
                       >
-                        <Star className={`size-5 ${star <= foodRating ? "fill-accent text-accent" : "text-border"}`} />
+                        <Star
+                          className={`size-4 sm:size-5 ${
+                            star <= foodRating ? "fill-accent text-accent" : "text-border"
+                          }`}
+                        />
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground">Service Quality</label>
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    Service Quality
+                  </label>
                   <div className="mt-1 flex gap-1">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
@@ -185,7 +833,11 @@ export default function OrderDetailPage() {
                         onClick={() => setServiceRating(star)}
                         className="press p-0.5"
                       >
-                        <Star className={`size-5 ${star <= serviceRating ? "fill-accent text-accent" : "text-border"}`} />
+                        <Star
+                          className={`size-4 sm:size-5 ${
+                            star <= serviceRating ? "fill-accent text-accent" : "text-border"
+                          }`}
+                        />
                       </button>
                     ))}
                   </div>
@@ -193,21 +845,23 @@ export default function OrderDetailPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-muted-foreground">Comments / Feedback</label>
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Comments / Suggestions
+                </label>
                 <textarea
                   rows={3}
                   required
-                  placeholder="How was the taste, presentation and delivery speed?"
+                  placeholder="How was the taste, presentation, and service speed?"
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
-                  className="mt-1 w-full rounded-2xl border border-border bg-card p-3 text-sm outline-none placeholder:text-muted-foreground"
+                  className="mt-1 w-full rounded-2xl border border-border bg-card p-3 text-xs sm:text-sm outline-none placeholder:text-muted-foreground focus:border-primary transition-colors"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="press flex w-full items-center justify-center rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-50"
+                className="press flex w-full items-center justify-center rounded-full bg-primary py-3 text-xs sm:text-sm font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-50"
               >
                 {submitting ? "Submitting review..." : "Submit Review"}
               </button>

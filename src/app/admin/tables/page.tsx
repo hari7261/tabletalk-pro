@@ -5,14 +5,19 @@ import { ArrowLeft, CalendarCheck, Check, Copy, ExternalLink, LayoutGrid, Messag
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { fetchRestaurantInfo } from "@/lib/services/restaurant";
 import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
 export default function TablesPage() {
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [restaurantSlug, setRestaurantSlug] = useState<string>("saffron-co");
 
   const loadTables = useCallback(() => {
     fetchRestaurantTables().then((data) => setTableList(data));
+    fetchRestaurantInfo().then((info) => {
+      if (info.slug) setRestaurantSlug(info.slug);
+    });
   }, []);
 
   useEffect(() => {
@@ -26,7 +31,7 @@ export default function TablesPage() {
 
   const copyLink = (token: string, tableNumber: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const url = `${origin}/r/saffron-co/table/${encodeURIComponent(token)}`;
+    const url = `${origin}/r/${restaurantSlug}/table/${encodeURIComponent(token)}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopiedToken(token);
       toast.success(`Copied QR link for ${tableNumber}!`);
@@ -110,7 +115,7 @@ export default function TablesPage() {
         <div className="mt-8 grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tableList.map((t) => {
             const hasBookings = t.todayBookings > 0;
-            const qrUrl = `/r/saffron-co/table/${encodeURIComponent(t.token)}`;
+            const qrUrl = `/r/${restaurantSlug}/table/${encodeURIComponent(t.token)}`;
 
             return (
               <article
@@ -126,11 +131,10 @@ export default function TablesPage() {
 
                     {/* Bookings Today Badge */}
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        hasBookings
-                          ? "bg-primary/10 text-primary border border-primary/20"
-                          : "bg-surface text-muted-foreground border border-border"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${hasBookings
+                        ? "bg-primary/10 text-primary border border-primary/20"
+                        : "bg-surface text-muted-foreground border border-border"
+                        }`}
                     >
                       <CalendarCheck className="size-3.5" />
                       <span>

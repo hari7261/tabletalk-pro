@@ -314,7 +314,7 @@ function TrackContent() {
           {isServed ? "Served — Enjoy your meal! 🎉" : "Your food is on its way"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Table {tableNumber} · {restaurant.name || "Saffron & Co."} · Live updates from kitchen
+          Table {tableNumber} · {restaurant.name || "our restaurant"} · Live updates from kitchen
         </p>
 
         {/* ── Progress bar ── */}
@@ -372,7 +372,7 @@ function TrackContent() {
                 </div>
                 <h2 className="mt-4 text-xl font-bold">Feedback Received!</h2>
                 <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
-                  Thank you for dining at {restaurant.name || "Saffron & Co."}! Your review helps our chefs and team continually improve.
+                  Thank you for dining at {restaurant.name || "our restaurant"}! Your review helps our chefs and team continually improve.
                 </p>
                 <div className="mt-5 flex items-center justify-center gap-3">
                   <Link

@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, Flame, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { fetchRestaurantInfo } from "@/lib/services/restaurant";
 import { type KitchenStage } from "@/lib/menu-data";
 import { fetchKitchenOrders, subscribeToKitchenQueue, updateOrderStage, type KitchenOrderData } from "@/lib/services/orders";
 
@@ -26,10 +27,12 @@ const stageStyles: Record<KitchenStage, string> = {
 
 export default function KdsPage() {
   const [orders, setOrders] = useState<KitchenOrderData[]>([]);
+  const [restaurantName, setRestaurantName] = useState("Restaurant");
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const pendingRef = useRef<Set<string>>(new Set());
 
   const loadOrders = useCallback(() => {
+    fetchRestaurantInfo().then((info) => setRestaurantName(info.name));
     fetchKitchenOrders().then((data) => setOrders(data));
   }, []);
 
@@ -86,7 +89,7 @@ export default function KdsPage() {
           </Link>
           <div>
             <h1 className="text-2xl font-bold">Kitchen Display</h1>
-            <p className="text-sm text-muted-foreground">Live tickets · Saffron & Co.</p>
+            <p className="text-sm text-muted-foreground">Live tickets · {restaurantName}</p>
           </div>
         </div>
         <div className="flex gap-2 text-sm">
