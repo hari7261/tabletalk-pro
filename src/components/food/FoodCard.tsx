@@ -25,16 +25,24 @@ export function FoodCard({ item }: { item: MenuItem }) {
             height={800}
             className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <div className="absolute left-3 top-3 flex gap-1.5">
-            {item.popular && (
-              <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-secondary-foreground shadow-[var(--shadow-soft)]">
-                Popular
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            {item.isAvailable === false ? (
+              <span className="rounded-full bg-destructive px-2.5 py-1 text-[11px] font-semibold text-destructive-foreground shadow-[var(--shadow-soft)]">
+                Sold Out
               </span>
-            )}
-            {item.chefSpecial && (
-              <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-[var(--shadow-soft)]">
-                Chef Special
-              </span>
+            ) : (
+              <>
+                {item.popular && (
+                  <span className="rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-secondary-foreground shadow-[var(--shadow-soft)]">
+                    Popular
+                  </span>
+                )}
+                {item.chefSpecial && (
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-[var(--shadow-soft)]">
+                    Chef Special
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -98,6 +106,10 @@ export function FoodCard({ item }: { item: MenuItem }) {
                 <Plus className="size-3.5" />
               </button>
             </div>
+          ) : item.isAvailable === false ? (
+            <span className="inline-flex items-center rounded-full bg-muted px-3.5 py-1.5 text-xs font-semibold text-muted-foreground cursor-not-allowed">
+              Sold out
+            </span>
           ) : (
             <button
               type="button"

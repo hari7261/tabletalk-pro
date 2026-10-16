@@ -8,26 +8,60 @@ export interface RestaurantTableData {
   seats: number;
   status: TableStatus;
   guest?: string;
+  todayBookings: number;
+}
+
+export async function fetchTodayTableBookings(): Promise<Record<string, number>> {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const isoToday = today.toISOString();
+
+    const { data, error } = await (supabase.from("orders") as any)
+      .select("table_number")
+      .gte("created_at", isoToday);
+
+    if (error || !data) return {};
+
+    const counts: Record<string, number> = {};
+    for (const row of data) {
+      const num = (row.table_number || "").trim().toUpperCase();
+      if (num) {
+        counts[num] = (counts[num] || 0) + 1;
+      }
+    }
+    return counts;
+  } catch (err) {
+    console.error("Error fetching today's table bookings:", err);
+    return {};
+  }
 }
 
 export async function fetchRestaurantTables(): Promise<RestaurantTableData[]> {
-  const { data, error } = await (supabase.from("tables") as any)
-    .select("*")
-    .order("table_number", { ascending: true });
+  const [tablesRes, bookingsMap] = await Promise.all([
+    (supabase.from("tables") as any).select("*").order("table_number", { ascending: true }),
+    fetchTodayTableBookings(),
+  ]);
+
+  const { data, error } = tablesRes;
 
   if (error || !data) {
     console.error("Error fetching tables from database:", error);
     return [];
   }
 
-  return (data as any[]).map((t) => ({
-    id: t.id,
-    tableNumber: t.table_number,
-    token: t.token,
-    seats: t.seats,
-    status: t.status as TableStatus,
-    guest: t.guest_name || undefined,
-  }));
+  return (data as any[]).map((t) => {
+    const num = (t.table_number || "").trim().toUpperCase();
+    return {
+      id: t.id,
+      tableNumber: t.table_number,
+      token: t.token,
+      seats: t.seats,
+      status: t.status as TableStatus,
+      guest: t.guest_name || undefined,
+      todayBookings: bookingsMap[num] || 0,
+    };
+  });
 }
 
 export async function validateTableNumberOrToken(input: string): Promise<{ valid: boolean; tableNumber?: string; token?: string; error?: string }> {
@@ -90,13 +124,24 @@ export async function updateTableStatus(
 
 export function subscribeToTableUpdates(onRefresh: () => void) {
   const channel = supabase
-    .channel("table-status-updates")
+    .channel("table-realtime-updates")
     .on(
       "postgres_changes",
       {
         event: "*",
         schema: "public",
         table: "tables",
+      },
+      () => {
+        onRefresh();
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "orders",
       },
       () => {
         onRefresh();

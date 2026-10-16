@@ -72,6 +72,7 @@ export async function fetchMenuItems(): Promise<MenuItem[]> {
     prepTime: item.prep_time,
     popular: item.popular,
     chefSpecial: item.chef_special,
+    isAvailable: item.is_available !== false,
     ingredients: item.ingredients || [],
     nutrition: (item.nutrition as { calories: number; protein: number; carbs: number; fat: number }) || {
       calories: 0,
@@ -80,4 +81,143 @@ export async function fetchMenuItems(): Promise<MenuItem[]> {
       fat: 0,
     },
   }));
+}
+
+export type MenuItemInput = {
+  id?: string;
+  name: string;
+  description: string;
+  price: number;
+  image: string;
+  category: string;
+  veg: boolean;
+  prepTime?: number;
+  popular?: boolean;
+  chefSpecial?: boolean;
+  isAvailable?: boolean;
+  ingredients?: string[];
+  nutrition?: { calories: number; protein: number; carbs: number; fat: number };
+};
+
+export async function createMenuItem(input: MenuItemInput): Promise<{ success: boolean; data?: MenuItem; error?: string }> {
+  try {
+    const slug = input.name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    const generatedId = input.id || `item_${slug || "dish"}_${Date.now().toString(36)}`;
+
+    const row = {
+      id: generatedId,
+      restaurant_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      name: input.name.trim(),
+      description: input.description.trim(),
+      price: input.price,
+      image_url: input.image.trim() || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80",
+      category_id: input.category,
+      veg: Boolean(input.veg),
+      rating: 4.8,
+      reviews_count: 0,
+      prep_time: input.prepTime || 15,
+      popular: Boolean(input.popular),
+      chef_special: Boolean(input.chefSpecial),
+      is_available: input.isAvailable !== false,
+      ingredients: input.ingredients || [],
+      nutrition: input.nutrition || { calories: 0, protein: 0, carbs: 0, fat: 0 },
+    };
+
+    const { data, error } = await (supabase.from("menu_items") as any)
+      .insert(row)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return {
+      success: true,
+      data: {
+        id: data.id,
+        name: data.name,
+        description: data.description,
+        price: Number(data.price),
+        image: data.image_url,
+        category: data.category_id,
+        veg: Boolean(data.veg),
+        rating: Number(data.rating),
+        reviews: data.reviews_count,
+        prepTime: data.prep_time,
+        popular: data.popular,
+        chefSpecial: data.chef_special,
+        isAvailable: data.is_available !== false,
+        ingredients: data.ingredients || [],
+        nutrition: data.nutrition,
+      },
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to create menu item";
+    return { success: false, error: msg };
+  }
+}
+
+export async function updateMenuItem(
+  id: string,
+  input: Partial<MenuItemInput>
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const payload: Record<string, any> = {};
+    if (input.name !== undefined) payload.name = input.name.trim();
+    if (input.description !== undefined) payload.description = input.description.trim();
+    if (input.price !== undefined) payload.price = input.price;
+    if (input.image !== undefined) payload.image_url = input.image.trim();
+    if (input.category !== undefined) payload.category_id = input.category;
+    if (input.veg !== undefined) payload.veg = Boolean(input.veg);
+    if (input.prepTime !== undefined) payload.prep_time = input.prepTime;
+    if (input.popular !== undefined) payload.popular = Boolean(input.popular);
+    if (input.chefSpecial !== undefined) payload.chef_special = Boolean(input.chefSpecial);
+    if (input.isAvailable !== undefined) payload.is_available = Boolean(input.isAvailable);
+    if (input.ingredients !== undefined) payload.ingredients = input.ingredients;
+    if (input.nutrition !== undefined) payload.nutrition = input.nutrition;
+
+    const { error } = await (supabase.from("menu_items") as any)
+      .update(payload)
+      .eq("id", id);
+
+    if (error) throw error;
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to update menu item";
+    return { success: false, error: msg };
+  }
+}
+
+export async function toggleMenuItemStock(
+  id: string,
+  isAvailable: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const { error } = await (supabase.from("menu_items") as any)
+      .update({ is_available: isAvailable })
+      .eq("id", id);
+
+    if (error) throw error;
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to toggle stock status";
+    return { success: false, error: msg };
+  }
+}
+
+export async function deleteMenuItem(id: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const { error } = await (supabase.from("menu_items") as any)
+      .delete()
+      .eq("id", id);
+
+    if (error) throw error;
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to delete menu item";
+    return { success: false, error: msg };
+  }
 }

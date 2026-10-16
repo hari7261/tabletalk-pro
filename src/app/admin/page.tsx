@@ -3,9 +3,11 @@
 import Link from "next/link";
 import {
   BarChart3,
+  CalendarCheck,
   ChefHat,
   IndianRupee,
   LayoutGrid,
+  Package,
   Percent,
   ShoppingBag,
   Users,
@@ -18,19 +20,23 @@ import { inr, type MenuItem } from "@/lib/menu-data";
 import { fetchRevenueAnalytics, type DayRevenue } from "@/lib/services/analytics";
 import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchKitchenOrders, subscribeToKitchenQueue, type KitchenOrderData } from "@/lib/services/orders";
-import { fetchRestaurantTables, subscribeToTableUpdates } from "@/lib/services/tables";
+import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
 export default function AdminPage() {
   const [orders, setOrders] = useState<KitchenOrderData[]>([]);
-  const [tableList, setTableList] = useState<{ id: string; seats: number; status: string; guest?: string }[]>([]);
+  const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [revenueData, setRevenueData] = useState<DayRevenue[]>([]);
   const [topItems, setTopItems] = useState<MenuItem[]>([]);
+  const [allItemsCount, setAllItemsCount] = useState(0);
 
   const loadData = useCallback(() => {
     fetchKitchenOrders().then((data) => setOrders(data));
     fetchRestaurantTables().then((data) => setTableList(data));
     fetchRevenueAnalytics().then((data) => setRevenueData(data));
-    fetchMenuItems().then((data) => setTopItems(data.slice(0, 5)));
+    fetchMenuItems().then((data) => {
+      setAllItemsCount(data.length);
+      setTopItems(data.slice(0, 5));
+    });
   }, []);
 
   useEffect(() => {
@@ -43,36 +49,42 @@ export default function AdminPage() {
     };
   }, [loadData]);
 
-  const occupied = tableList.filter((t) => t.status === "occupied").length;
+  const totalBookingsToday = tableList.reduce((acc, t) => acc + (t.todayBookings || 0), 0);
 
   return (
     <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Saffron OS</p>
-            <h1 className="mt-1 text-3xl font-bold">Today at Saffron & Co.</h1>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">Today at Saffron & Co.</h1>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/kds"
-              className="press inline-flex items-center gap-2 rounded-full bg-foreground px-5 py-3 text-sm font-semibold text-background"
+              className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-background hover:opacity-90 transition-opacity"
             >
               <ChefHat className="size-4" /> Kitchen display
             </Link>
             <Link
               href="/admin/tables"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-3 text-sm font-semibold"
+              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <LayoutGrid className="size-4" /> Tables
+            </Link>
+            <Link
+              href="/admin/stock"
+              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
+            >
+              <Package className="size-4 text-primary" /> Stock
             </Link>
           </div>
         </header>
 
-        <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Kpi icon={<ShoppingBag className="size-5" />} label="Orders today" value={`${orders.length + 124}`} delta="+12% vs yesterday" />
           <Kpi icon={<IndianRupee className="size-5" />} label="Revenue" value={inr(76300)} delta="+18% vs yesterday" />
-          <Kpi icon={<Users className="size-5" />} label="Tables occupied" value={`${occupied}/${tableList.length}`} delta="Live synced" />
+          <Kpi icon={<CalendarCheck className="size-5" />} label="Table bookings today" value={`${totalBookingsToday}`} delta={`${tableList.length} tables active`} />
           <Kpi icon={<Percent className="size-5" />} label="Avg. ticket" value={inr(596)} delta="+4% this week" />
         </section>
 
@@ -125,9 +137,17 @@ export default function AdminPage() {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section className="surface-card p-5">
-            <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
-              <UtensilsCrossed className="size-4 text-primary" /> Top selling dishes
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
+                <UtensilsCrossed className="size-4 text-primary" /> Top selling dishes
+              </h2>
+              <Link
+                href="/admin/stock"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                Manage stock →
+              </Link>
+            </div>
             <ul className="mt-3 divide-y divide-border">
               {topItems.map((m, i) => (
                 <li key={m.id} className="flex items-center gap-3 py-3">
@@ -144,7 +164,7 @@ export default function AdminPage() {
             <h2 className="text-sm font-semibold">Operations</h2>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               {[
-                ["Menu items", `${topItems.length} live`],
+                ["Menu items", `${allItemsCount} active`],
                 ["Categories", "11 active"],
                 ["Coupons", "2 running"],
                 ["Staff on shift", "9"],
@@ -166,11 +186,11 @@ export default function AdminPage() {
 
 function Kpi({ icon, label, value, delta }: { icon: React.ReactNode; label: string; value: string; delta: string }) {
   return (
-    <div className="surface-card p-5">
-      <span className="grid size-10 place-items-center rounded-2xl bg-surface-warm text-primary">{icon}</span>
-      <p className="mt-3 text-sm text-muted-foreground">{label}</p>
-      <p className="text-2xl font-bold">{value}</p>
-      <p className="mt-1 text-xs text-success">{delta}</p>
+    <div className="surface-card p-4 sm:p-5">
+      <span className="grid size-9 sm:size-10 place-items-center rounded-2xl bg-surface-warm text-primary">{icon}</span>
+      <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-muted-foreground">{label}</p>
+      <p className="text-xl sm:text-2xl font-bold">{value}</p>
+      <p className="mt-1 text-[11px] sm:text-xs text-success">{delta}</p>
     </div>
   );
 }

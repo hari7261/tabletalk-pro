@@ -17,6 +17,7 @@ export type MenuItem = {
   prepTime: number;
   popular?: boolean;
   chefSpecial?: boolean;
+  isAvailable?: boolean;
   ingredients: string[];
   nutrition: { calories: number; protein: number; carbs: number; fat: number };
 };
