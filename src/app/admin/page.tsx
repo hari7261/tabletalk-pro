@@ -25,15 +25,19 @@ import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchKitchenOrders, subscribeToKitchenQueue, type KitchenOrderData } from "@/lib/services/orders";
 import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
+import { fetchRestaurantInfo } from "@/lib/services/restaurant";
+
 export default function AdminPage() {
   const [orders, setOrders] = useState<KitchenOrderData[]>([]);
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [revenueData, setRevenueData] = useState<DayRevenue[]>([]);
   const [topItems, setTopItems] = useState<MenuItem[]>([]);
   const [allItemsCount, setAllItemsCount] = useState(0);
+  const [restaurantName, setRestaurantName] = useState("Restaurant");
   const [todayMetrics, setTodayMetrics] = useState({ revenue: 0, ordersCount: 0, avgTicket: 0 });
 
   const loadData = useCallback(() => {
+    fetchRestaurantInfo().then((r) => setRestaurantName(r.name));
     fetchKitchenOrders().then((data) => setOrders(data));
     fetchRestaurantTables().then((data) => setTableList(data));
     fetchRevenueAnalytics().then((data) => setRevenueData(data));
@@ -79,8 +83,8 @@ export default function AdminPage() {
       <div className="mx-auto max-w-7xl">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Saffron OS</p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">Today at Saffron & Co.</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Restaurant OS</p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">Today at {restaurantName}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
