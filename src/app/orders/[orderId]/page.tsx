@@ -486,121 +486,95 @@ export default function OrderDetailPage() {
             <div className="h-[1px] flex-1 bg-[#D8C7A8]" />
           </div>
 
-          {/* ── 4. 2-Column Metadata Grid ── */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-4 pb-5 sm:pb-6 border-b border-[#D8C7A8]">
-            {/* Left Column */}
-            <div className="space-y-3.5 pr-2 sm:pr-3 border-r border-[#D8C7A8]">
-              {/* Order ID */}
-              <div className="flex items-start gap-2 sm:gap-3">
+          {/* ── 4. 2-Column Metadata Grid (Paired Rows for Absolute Alignment) ── */}
+          <div className="relative pb-5 sm:pb-6 border-b border-[#D8C7A8]">
+            {/* Center vertical divider */}
+            <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-[#D8C7A8]" />
+
+            <div className="grid grid-cols-2 gap-y-4 sm:gap-y-4.5">
+              {/* Row 1: Order ID & Table Seating */}
+              <div className="pr-3 sm:pr-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
                 <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2-3 2-3-2Z" />
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 3 2V2l-3 2-3-2-3 2-3-2Z" />
                     <line x1="8" y1="7" x2="16" y2="7" />
                     <line x1="8" y1="12" x2="16" y2="12" />
                   </svg>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    ORDER ID
-                  </p>
-                  <p className="text-xs sm:text-base font-extrabold text-[#1A1613] tracking-tight truncate">
-                    {order.id}
-                  </p>
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">ORDER ID</p>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#1A1613] tracking-tight leading-normal whitespace-nowrap">{order.id}</p>
                 </div>
               </div>
 
-              {/* Date & Time */}
-              <div className="flex items-start gap-2 sm:gap-3">
+              <div className="pl-3 sm:pl-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
                 <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 6h16v4H4z" />
+                    <path d="M6 10v9M18 10v9M9 6V3M15 6V3" />
+                  </svg>
+                </div>
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">TABLE SEATING</p>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#1A1613] leading-normal whitespace-nowrap">Table {order.tableNumber}</p>
+                </div>
+              </div>
+
+              {/* Row 2: Date & Time & Preparation Stage */}
+              <div className="pr-3 sm:pr-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                     <line x1="16" y1="2" x2="16" y2="6" />
                     <line x1="8" y1="2" x2="8" y2="6" />
                     <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    DATE & TIME
-                  </p>
-                  <p className="text-[11px] sm:text-xs font-bold text-[#1A1613] leading-snug">
-                    {order.createdAt}
-                  </p>
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">DATE & TIME</p>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#1A1613] leading-normal">{order.createdAt}</p>
                 </div>
               </div>
 
-              {/* Payment Status */}
-              <div className="flex items-start gap-2 sm:gap-3">
+              <div className="pl-3 sm:pl-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
                 <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="2" y="5" width="20" height="14" rx="2" />
-                    <line x1="2" y1="10" x2="22" y2="10" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    PAYMENT STATUS
-                  </p>
-                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613]">
-                    {order.paymentStatus}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column */}
-            <div className="space-y-3.5 pl-2 sm:pl-3">
-              {/* Table Seating */}
-              <div className="flex items-start gap-2 sm:gap-3">
-                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 6h16v4H4z" />
-                    <path d="M6 10v9M18 10v9M9 6V3M15 6V3" />
-                  </svg>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    TABLE SEATING
-                  </p>
-                  <p className="text-xs sm:text-base font-extrabold text-[#1A1613] truncate">
-                    Table {order.tableNumber}
-                  </p>
-                </div>
-              </div>
-
-              {/* Preparation Stage */}
-              <div className="flex items-start gap-2 sm:gap-3">
-                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M6 18h12v3H6z" />
                     <path d="M6 14a4 4 0 0 1-2-3.5A4 4 0 0 1 8 7a4 4 0 0 1 8 0 4 4 0 0 1 4 3.5A4 4 0 0 1 18 14H6Z" />
                   </svg>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    PREPARATION STAGE
-                  </p>
-                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613]">
-                    {order.kitchenStage}
-                  </p>
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">PREPARATION STAGE</p>
+                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613] leading-normal">{order.kitchenStage}</p>
                 </div>
               </div>
 
-              {/* Payment Mode */}
-              <div className="flex items-start gap-2 sm:gap-3">
+              {/* Row 3: Payment Status & Payment Mode */}
+              <div className="pr-3 sm:pr-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
                 <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
-                  <svg className="size-3.5 sm:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="2" y="5" width="20" height="14" rx="2" />
+                    <line x1="2" y1="10" x2="22" y2="10" />
+                  </svg>
+                </div>
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">PAYMENT STATUS</p>
+                  <p className="text-xs sm:text-xs font-bold capitalize text-[#1A1613] leading-normal">{order.paymentStatus}</p>
+                </div>
+              </div>
+
+              <div className="pl-3 sm:pl-4 flex items-start gap-2 sm:gap-2.5 min-w-0 overflow-visible">
+                <div className="size-6 sm:size-7 rounded border border-[#B89C79] grid place-items-center text-[#9E7D47] shrink-0 mt-0.5">
+                  <svg className="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <rect x="2" y="6" width="20" height="12" rx="2" />
                     <circle cx="12" cy="12" r="2" />
                     <line x1="6" y1="12" x2="6.01" y2="12" />
                     <line x1="18" y1="12" x2="18.01" y2="12" />
                   </svg>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D]">
-                    PAYMENT MODE
-                  </p>
-                  <p className="text-xs sm:text-xs font-bold text-[#1A1613] truncate">
+                <div className="min-w-0 overflow-visible">
+                  <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#7A6C5D] mb-0.5">PAYMENT MODE</p>
+                  <p className="text-xs sm:text-xs font-bold text-[#1A1613] leading-normal">
                     {order.paymentMethod === "counter" ? "Counter / Cash" : "Online / UPI"}
                   </p>
                 </div>

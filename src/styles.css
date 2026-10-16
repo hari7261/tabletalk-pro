@@ -271,14 +271,13 @@
     visibility: visible;
   }
   #receipt-print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
+    position: relative;
+    margin: 20px auto !important;
     width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
+    max-width: 480px !important;
     box-shadow: none !important;
-    border: none !important;
+    border: 1px solid #E3D9C6 !important;
+    border-radius: 16px !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
