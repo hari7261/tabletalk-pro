@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 
 import { inr, type MenuItem } from "@/lib/menu-data";
+import { supabase } from "@/lib/supabase";
 import { fetchRevenueAnalytics, type DayRevenue } from "@/lib/services/analytics";
 import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchKitchenOrders, subscribeToKitchenQueue, type KitchenOrderData } from "@/lib/services/orders";
@@ -28,6 +29,7 @@ export default function AdminPage() {
   const [revenueData, setRevenueData] = useState<DayRevenue[]>([]);
   const [topItems, setTopItems] = useState<MenuItem[]>([]);
   const [allItemsCount, setAllItemsCount] = useState(0);
+  const [todayMetrics, setTodayMetrics] = useState({ revenue: 0, ordersCount: 0, avgTicket: 0 });
 
   const loadData = useCallback(() => {
     fetchKitchenOrders().then((data) => setOrders(data));
@@ -37,6 +39,25 @@ export default function AdminPage() {
       setAllItemsCount(data.length);
       setTopItems(data.slice(0, 5));
     });
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    (supabase.from("orders") as any)
+      .select("grand_total")
+      .gte("created_at", today.toISOString())
+      .then(({ data }: { data: { grand_total: number }[] | null }) => {
+        if (data && data.length > 0) {
+          const rev = data.reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
+          const count = data.length;
+          setTodayMetrics({
+            revenue: rev,
+            ordersCount: count,
+            avgTicket: Math.round(rev / count),
+          });
+        } else {
+          setTodayMetrics({ revenue: 0, ordersCount: 0, avgTicket: 0 });
+        }
+      });
   }, []);
 
   useEffect(() => {
@@ -82,10 +103,30 @@ export default function AdminPage() {
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <Kpi icon={<ShoppingBag className="size-5" />} label="Orders today" value={`${orders.length + 124}`} delta="+12% vs yesterday" />
-          <Kpi icon={<IndianRupee className="size-5" />} label="Revenue" value={inr(76300)} delta="+18% vs yesterday" />
-          <Kpi icon={<CalendarCheck className="size-5" />} label="Table bookings today" value={`${totalBookingsToday}`} delta={`${tableList.length} tables active`} />
-          <Kpi icon={<Percent className="size-5" />} label="Avg. ticket" value={inr(596)} delta="+4% this week" />
+          <Kpi
+            icon={<ShoppingBag className="size-5" />}
+            label="Orders today"
+            value={`${todayMetrics.ordersCount}`}
+            delta="Live from database"
+          />
+          <Kpi
+            icon={<IndianRupee className="size-5" />}
+            label="Revenue today"
+            value={inr(todayMetrics.revenue)}
+            delta="Live from database"
+          />
+          <Kpi
+            icon={<CalendarCheck className="size-5" />}
+            label="Table bookings today"
+            value={`${totalBookingsToday}`}
+            delta={`${tableList.length} tables active`}
+          />
+          <Kpi
+            icon={<Percent className="size-5" />}
+            label="Avg. ticket"
+            value={inr(todayMetrics.avgTicket)}
+            delta="Per table order"
+          />
         </section>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3">

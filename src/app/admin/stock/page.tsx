@@ -29,6 +29,7 @@ import {
   createMenuItem,
   deleteMenuItem,
   fetchCategories,
+  fetchItemRawAddons,
   fetchMenuItems,
   toggleMenuItemStock,
   updateMenuItem,
@@ -60,9 +61,20 @@ export default function StockManagementPage() {
   const [formVeg, setFormVeg] = useState(true);
   const [formImage, setFormImage] = useState("");
   const [formPrepTime, setFormPrepTime] = useState("15");
+  const [formRating, setFormRating] = useState("4.8");
+  const [formReviews, setFormReviews] = useState("0");
   const [formPopular, setFormPopular] = useState(false);
   const [formChefSpecial, setFormChefSpecial] = useState(false);
   const [formInStock, setFormInStock] = useState(true);
+  const [formIngredients, setFormIngredients] = useState("");
+  const [formCalories, setFormCalories] = useState("450");
+  const [formProtein, setFormProtein] = useState("18");
+  const [formCarbs, setFormCarbs] = useState("50");
+  const [formFat, setFormFat] = useState("12");
+  const [formAddons, setFormAddons] = useState<{ name: string; price: number }[]>([
+    { name: "Extra Cheese", price: 40 },
+    { name: "Extra Sauce", price: 0 },
+  ]);
 
   // Delete Confirmation State
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
@@ -98,9 +110,20 @@ export default function StockManagementPage() {
     setFormVeg(true);
     setFormImage("");
     setFormPrepTime("15");
+    setFormRating("4.8");
+    setFormReviews("0");
     setFormPopular(false);
     setFormChefSpecial(false);
     setFormInStock(true);
+    setFormIngredients("");
+    setFormCalories("450");
+    setFormProtein("18");
+    setFormCarbs("50");
+    setFormFat("12");
+    setFormAddons([
+      { name: "Extra Cheese", price: 40 },
+      { name: "Extra Sauce", price: 0 },
+    ]);
     setIsModalOpen(true);
   };
 
@@ -114,9 +137,30 @@ export default function StockManagementPage() {
     setFormVeg(item.veg);
     setFormImage(item.image);
     setFormPrepTime(String(item.prepTime || 15));
+    setFormRating(String(item.rating ?? 4.8));
+    setFormReviews(String(item.reviews ?? 0));
     setFormPopular(Boolean(item.popular));
     setFormChefSpecial(Boolean(item.chefSpecial));
     setFormInStock(item.isAvailable !== false);
+    setFormIngredients(Array.isArray(item.ingredients) ? item.ingredients.join(", ") : "");
+    setFormCalories(String(item.nutrition?.calories ?? 450));
+    setFormProtein(String(item.nutrition?.protein ?? 18));
+    setFormCarbs(String(item.nutrition?.carbs ?? 50));
+    setFormFat(String(item.nutrition?.fat ?? 12));
+    setFormAddons([]);
+
+    // Fetch item addons from database
+    fetchItemRawAddons(item.id).then((addons) => {
+      if (addons && addons.length > 0) {
+        setFormAddons(addons);
+      } else {
+        setFormAddons([
+          { name: "Extra Cheese", price: 40 },
+          { name: "Extra Sauce", price: 0 },
+        ]);
+      }
+    });
+
     setIsModalOpen(true);
   };
 
@@ -135,6 +179,22 @@ export default function StockManagementPage() {
 
     setSubmitting(true);
     try {
+      const parsedIngredients = formIngredients
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const parsedNutrition = {
+        calories: Math.max(0, Number(formCalories) || 0),
+        protein: Math.max(0, Number(formProtein) || 0),
+        carbs: Math.max(0, Number(formCarbs) || 0),
+        fat: Math.max(0, Number(formFat) || 0),
+      };
+
+      const validAddons = formAddons
+        .map((a) => ({ name: a.name.trim(), price: Math.max(0, Number(a.price) || 0) }))
+        .filter((a) => a.name.length > 0);
+
       const payload: MenuItemInput = {
         name: formName.trim(),
         description: formDesc.trim() || "Delicious freshly prepared dish.",
@@ -145,9 +205,14 @@ export default function StockManagementPage() {
           formImage.trim() ||
           "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80",
         prepTime: Number(formPrepTime) || 15,
+        rating: Math.min(5, Math.max(1, Number(formRating) || 4.8)),
+        reviewsCount: Math.max(0, Number(formReviews) || 0),
         popular: formPopular,
         chefSpecial: formChefSpecial,
         isAvailable: formInStock,
+        ingredients: parsedIngredients,
+        nutrition: parsedNutrition,
+        addons: validAddons,
       };
 
       if (editingItem) {
@@ -711,6 +776,38 @@ export default function StockManagementPage() {
                   </div>
                 </div>
 
+                {/* Rating & Review Count */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                      Rating (1.0 - 5.0)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5"
+                      step="0.1"
+                      placeholder="4.8"
+                      value={formRating}
+                      onChange={(e) => setFormRating(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                      Initial Reviews Count
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={formReviews}
+                      onChange={(e) => setFormReviews(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+
                 {/* Description */}
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
@@ -750,6 +847,135 @@ export default function StockManagementPage() {
                       />
                     </div>
                   )}
+                </div>
+
+                {/* Ingredients */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                    Ingredients (Comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Aged Basmati Rice, Saffron, Ghee, Whole Spices"
+                    value={formIngredients}
+                    onChange={(e) => setFormIngredients(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                  <p className="mt-1 text-[11px] text-muted-foreground">Separate each ingredient with a comma</p>
+                </div>
+
+                {/* Nutrition Breakdown */}
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                    Nutrition & Calories
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground mb-0.5">Calories (kcal)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="450"
+                        value={formCalories}
+                        onChange={(e) => setFormCalories(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground mb-0.5">Protein (g)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="18"
+                        value={formProtein}
+                        onChange={(e) => setFormProtein(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground mb-0.5">Carbs (g)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="50"
+                        value={formCarbs}
+                        onChange={(e) => setFormCarbs(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-muted-foreground mb-0.5">Fat (g)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="12"
+                        value={formFat}
+                        onChange={(e) => setFormFat(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-surface px-2.5 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Customisations / Addons */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Customisations & Addons
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setFormAddons([...formAddons, { name: "", price: 0 }])}
+                      className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                    >
+                      <Plus className="size-3" /> Add Option
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {formAddons.map((addon, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="Option name (e.g. Extra Cheese)"
+                          value={addon.name}
+                          onChange={(e) => {
+                            const updated = [...formAddons];
+                            updated[idx].name = e.target.value;
+                            setFormAddons(updated);
+                          }}
+                          className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                        <div className="relative w-28 shrink-0">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="0"
+                            value={addon.price}
+                            onChange={(e) => {
+                              const updated = [...formAddons];
+                              updated[idx].price = Number(e.target.value) || 0;
+                              setFormAddons(updated);
+                            }}
+                            className="w-full rounded-xl border border-border bg-surface pl-6 pr-2.5 py-2 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setFormAddons(formAddons.filter((_, i) => i !== idx))}
+                          className="press grid size-8 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-colors"
+                          title="Remove option"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {formAddons.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic bg-surface p-2.5 rounded-xl border border-border">
+                        No customizations added yet. Click &quot;+ Add Option&quot; to add options like Extra Cheese or Spiciness level.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {/* Badges & Stock Status Toggles */}

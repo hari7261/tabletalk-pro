@@ -10,8 +10,8 @@ import { CustomerShell } from "@/components/food/CustomerShell";
 import { FoodCard } from "@/components/food/FoodCard";
 import { VegDot } from "@/components/food/VegDot";
 import { useCart } from "@/lib/cart-store";
-import { customizations, inr, type MenuItem } from "@/lib/menu-data";
-import { fetchMenuItems } from "@/lib/services/menu";
+import { customizations, inr, type MenuItem, type MenuItemAddon } from "@/lib/menu-data";
+import { fetchItemAddons, fetchMenuItems } from "@/lib/services/menu";
 
 export default function ItemPage() {
   const params = useParams();
@@ -20,6 +20,7 @@ export default function ItemPage() {
 
   const [item, setItem] = useState<MenuItem | null>(null);
   const [allItems, setAllItems] = useState<MenuItem[]>([]);
+  const [itemAddons, setItemAddons] = useState<MenuItemAddon[]>(customizations);
   const [loading, setLoading] = useState(true);
 
   const { add, lines, setQty, favorites, toggleFavorite } = useCart();
@@ -32,6 +33,12 @@ export default function ItemPage() {
       const matched = items.find((m) => m.id === itemId);
       setItem(matched || null);
       setLoading(false);
+    });
+
+    fetchItemAddons(itemId).then((addons) => {
+      if (addons && addons.length > 0) {
+        setItemAddons(addons);
+      }
     });
   }, [itemId]);
 
@@ -60,7 +67,7 @@ export default function ItemPage() {
     );
   }
 
-  const chosen = customizations.filter((c) => selected.includes(c.id));
+  const chosen = itemAddons.filter((c) => selected.includes(c.id));
   const unit = item.price + chosen.reduce((s, c) => s + c.price, 0);
   const liked = favorites.includes(item.id);
   const recommended = allItems.filter((m) => m.id !== item.id).slice(0, 3);
@@ -187,7 +194,7 @@ export default function ItemPage() {
 
         <Section title="Customise">
           <div className="grid gap-2 sm:grid-cols-2">
-            {customizations.map((c) => {
+            {itemAddons.map((c) => {
               const on = selected.includes(c.id);
               return (
                 <button

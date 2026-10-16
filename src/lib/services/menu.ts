@@ -92,12 +92,52 @@ export type MenuItemInput = {
   category: string;
   veg: boolean;
   prepTime?: number;
+  rating?: number;
+  reviewsCount?: number;
   popular?: boolean;
   chefSpecial?: boolean;
   isAvailable?: boolean;
   ingredients?: string[];
   nutrition?: { calories: number; protein: number; carbs: number; fat: number };
+  addons?: { name: string; price: number }[];
 };
+
+export async function fetchItemRawAddons(itemId: string): Promise<{ name: string; price: number }[]> {
+  try {
+    const { data, error } = await (supabase.from("menu_item_addons") as any)
+      .select("name, price")
+      .eq("menu_item_id", itemId)
+      .order("price", { ascending: true });
+
+    if (error || !data) return [];
+    return (data as any[]).map((a) => ({
+      name: a.name,
+      price: Number(a.price),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveItemAddons(itemId: string, addons: { name: string; price: number }[]): Promise<void> {
+  try {
+    await (supabase.from("menu_item_addons") as any).delete().eq("menu_item_id", itemId);
+    if (addons && addons.length > 0) {
+      const rows = addons
+        .filter((a) => a.name.trim().length > 0)
+        .map((a) => ({
+          menu_item_id: itemId,
+          name: a.name.trim(),
+          price: Math.max(0, Number(a.price) || 0),
+        }));
+      if (rows.length > 0) {
+        await (supabase.from("menu_item_addons") as any).insert(rows);
+      }
+    }
+  } catch (err) {
+    console.error("Error saving item addons:", err);
+  }
+}
 
 export async function createMenuItem(input: MenuItemInput): Promise<{ success: boolean; data?: MenuItem; error?: string }> {
   try {
@@ -117,8 +157,8 @@ export async function createMenuItem(input: MenuItemInput): Promise<{ success: b
       image_url: input.image.trim() || "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80",
       category_id: input.category,
       veg: Boolean(input.veg),
-      rating: 4.8,
-      reviews_count: 0,
+      rating: input.rating !== undefined ? Number(input.rating) : 4.8,
+      reviews_count: input.reviewsCount !== undefined ? Number(input.reviewsCount) : 0,
       prep_time: input.prepTime || 15,
       popular: Boolean(input.popular),
       chef_special: Boolean(input.chefSpecial),
@@ -133,6 +173,10 @@ export async function createMenuItem(input: MenuItemInput): Promise<{ success: b
       .single();
 
     if (error) throw error;
+
+    if (input.addons && input.addons.length > 0) {
+      await saveItemAddons(data.id, input.addons);
+    }
 
     return {
       success: true,
@@ -173,6 +217,8 @@ export async function updateMenuItem(
     if (input.category !== undefined) payload.category_id = input.category;
     if (input.veg !== undefined) payload.veg = Boolean(input.veg);
     if (input.prepTime !== undefined) payload.prep_time = input.prepTime;
+    if (input.rating !== undefined) payload.rating = Number(input.rating);
+    if (input.reviewsCount !== undefined) payload.reviews_count = Number(input.reviewsCount);
     if (input.popular !== undefined) payload.popular = Boolean(input.popular);
     if (input.chefSpecial !== undefined) payload.chef_special = Boolean(input.chefSpecial);
     if (input.isAvailable !== undefined) payload.is_available = Boolean(input.isAvailable);
@@ -184,6 +230,11 @@ export async function updateMenuItem(
       .eq("id", id);
 
     if (error) throw error;
+
+    if (input.addons !== undefined) {
+      await saveItemAddons(id, input.addons);
+    }
+
     return { success: true };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Failed to update menu item";
