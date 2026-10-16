@@ -23,10 +23,12 @@ function verifySignature(rawBody: string, signature: string, secret: string): bo
 
 export async function POST(request: Request) {
   try {
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-    if (!secret) {
+    const rawSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!rawSecret) {
       return NextResponse.json({ error: "Webhook secret not configured" }, { status: 500 });
     }
+
+    const secret = rawSecret.trim().replace(/^["']|["']$/g, "");
 
     const rawBody = await request.text();
     const signature = request.headers.get("x-razorpay-signature");

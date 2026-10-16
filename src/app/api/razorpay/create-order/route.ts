@@ -9,12 +9,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid order amount" }, { status: 400 });
     }
 
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const rawKeyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    const rawKeySecret = process.env.RAZORPAY_KEY_SECRET;
 
-    if (!keyId || !keySecret) {
+    if (!rawKeyId || !rawKeySecret) {
       return NextResponse.json({ error: "Razorpay credentials are not configured" }, { status: 500 });
     }
+
+    const keyId = rawKeyId.trim().replace(/^["']|["']$/g, "");
+    const keySecret = rawKeySecret.trim().replace(/^["']|["']$/g, "");
 
     // Basic Authentication with key_id:key_secret
     const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;

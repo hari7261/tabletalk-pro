@@ -18,6 +18,38 @@ export async function fetchCategories(): Promise<Category[]> {
   }));
 }
 
+export async function fetchItemAddons(itemId: string): Promise<MenuItemAddon[]> {
+  try {
+    const { data, error } = await (supabase.from("menu_item_addons") as any)
+      .select("id, name, price")
+      .eq("menu_item_id", itemId)
+      .order("price", { ascending: true });
+
+    if (error || !data || data.length === 0) {
+      // Fallback: sensible defaults so the menu stays shoppable pre-migration
+      return [
+        { id: "extra-cheese", label: "Extra Cheese", price: 40 },
+        { id: "extra-sauce", label: "Extra Sauce", price: 0 },
+        { id: "less-spicy", label: "Less Spicy", price: 0 },
+        { id: "more-spicy", label: "Extra Spicy", price: 0 },
+      ];
+    }
+
+    return (data as any[]).map((a) => ({
+      id: a.id,
+      label: a.name,
+      price: Number(a.price),
+    }));
+  } catch {
+    return [
+      { id: "extra-cheese", label: "Extra Cheese", price: 40 },
+      { id: "extra-sauce", label: "Extra Sauce", price: 0 },
+      { id: "less-spicy", label: "Less Spicy", price: 0 },
+      { id: "more-spicy", label: "Extra Spicy", price: 0 },
+    ];
+  }
+}
+
 export async function fetchMenuItems(): Promise<MenuItem[]> {
   const { data, error } = await (supabase.from("menu_items") as any)
     .select("*");

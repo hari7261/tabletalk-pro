@@ -13,13 +13,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const secret = process.env.RAZORPAY_KEY_SECRET;
-    if (!secret) {
+    const rawSecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!rawSecret) {
       return NextResponse.json(
         { error: "Razorpay credentials are not configured on the server" },
         { status: 500 }
       );
     }
+
+    const secret = rawSecret.trim().replace(/^["']|["']$/g, "");
 
     // Signature structure: order_id | payment_id
     const payload = `${razorpayOrderId}|${razorpayPaymentId}`;
