@@ -15,12 +15,12 @@ export default function TableEntryLandingPage() {
   const [mode, setMode] = useState<"entry" | "qr">("entry");
   const [activeTables, setActiveTables] = useState<RestaurantTableData[]>([]);
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
-    name: "Saffron & Co.",
-    tagline: "Modern Indian Kitchen & Café",
-    address: "12 Church Street, Bengaluru",
-    table: "T-14",
-    rating: 4.8,
-    reviews: 2413,
+    name: "Restaurant",
+    tagline: "",
+    address: "",
+    table: "",
+    rating: 0,
+    reviews: 0,
   });
 
   useEffect(() => {
@@ -81,18 +81,16 @@ export default function TableEntryLandingPage() {
           <button
             type="button"
             onClick={() => setMode("entry")}
-            className={`flex-1 rounded-xl py-2.5 text-xs font-semibold transition-all ${
-              mode === "entry" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-            }`}
+            className={`flex-1 rounded-xl py-2.5 text-xs font-semibold transition-all ${mode === "entry" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
           >
             Enter Table Number
           </button>
           <button
             type="button"
             onClick={() => setMode("qr")}
-            className={`flex-1 rounded-xl py-2.5 text-xs font-semibold transition-all ${
-              mode === "qr" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-            }`}
+            className={`flex-1 rounded-xl py-2.5 text-xs font-semibold transition-all ${mode === "qr" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
           >
             Scan QR Code
           </button>
@@ -108,7 +106,7 @@ export default function TableEntryLandingPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. T-14, 02, 14"
+                  placeholder="e.g. 1, 04, 12, T-01"
                   value={tableInput}
                   onChange={(e) => setTableInput(e.target.value)}
                   className="w-full bg-transparent text-base font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground"
@@ -158,7 +156,7 @@ export default function TableEntryLandingPage() {
         </div>
 
         <p className="mt-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-1.5">
-          <ShieldCheck className="size-4 text-success" /> Direct database table validation · Saffron & Co.
+          <ShieldCheck className="size-4 text-success" /> Direct database table validation · {restaurant.name}
         </p>
       </div>
     </main>

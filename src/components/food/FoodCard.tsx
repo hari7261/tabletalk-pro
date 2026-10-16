@@ -115,7 +115,9 @@ export function FoodCard({ item }: { item: MenuItem }) {
               type="button"
               onClick={() => {
                 add(item);
-                toast.success(`${item.name} added`, { description: "Table T-14" });
+                const activeTable = typeof window !== "undefined" ? localStorage.getItem("active_table_number") : null;
+                const desc = activeTable ? `Added for Table ${activeTable}` : "Added to your order";
+                toast.success(`${item.name} added`, { description: desc });
               }}
               className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:scale-[1.03] active:scale-[0.97] transition-all"
             >

@@ -55,10 +55,10 @@ function CheckoutContent() {
   const clientOrderTokenRef = useRef<string>(`order_token_${Math.random().toString(36).substring(2, 12)}`);
 
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
-    name: "Saffron & Co.",
+    name: "Restaurant",
     tagline: "",
     address: "",
-    table: "T-14",
+    table: "",
     rating: 4.8,
     reviews: 0,
   });
@@ -68,7 +68,13 @@ function CheckoutContent() {
   const [currency, setCurrency] = useState("INR");
 
   useEffect(() => {
-    fetchRestaurantInfo().then((res) => setRestaurant(res));
+    const savedTable = typeof window !== "undefined" ? localStorage.getItem("active_table_number") || "" : "";
+    fetchRestaurantInfo().then((res) => {
+      setRestaurant({
+        ...res,
+        table: savedTable || res.table || "1",
+      });
+    });
     if (lines.length > 0) {
       validateAndCalculateOrder(lines, coupon).then((res) => {
         if (res.valid) {
@@ -124,8 +130,8 @@ function CheckoutContent() {
             key: rzp.keyId,
             amount: Math.round(calc.grandTotal * 100),
             currency: calc.currency || "INR",
-            name: "Saffron & Co.",
-            description: `Order at Table ${restaurant.table}`,
+            name: restaurant.name,
+            description: `Table ${restaurant.table} Dine-in Order`,
             order_id: rzp.razorpayOrderId,
             prefill: {
               name: activeUser?.user_metadata?.name || "",
@@ -150,7 +156,7 @@ function CheckoutContent() {
           };
 
           const rzpInstance = new (window as any).Razorpay(options);
-          
+
           rzpInstance.on("payment.failed", function (response: any) {
             resolve({
               success: false,
@@ -250,9 +256,8 @@ function CheckoutContent() {
                   key={m.id}
                   type="button"
                   onClick={() => setMethod(m.id)}
-                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
-                    method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
-                  }`}
+                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
+                    }`}
                 >
                   <span className="grid size-10 place-items-center rounded-2xl bg-surface">
                     <m.icon className="size-5 text-primary" />

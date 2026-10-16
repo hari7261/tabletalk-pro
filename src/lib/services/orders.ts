@@ -350,6 +350,23 @@ export async function submitOrderReview(params: {
   }
 }
 
+export async function checkOrderHasReviewed(orderId: string): Promise<boolean> {
+  try {
+    const cleanId = orderId.replace("#", "").toLowerCase();
+    const resolvedId = await resolveShortOrderCode(cleanId);
+    if (!resolvedId) return false;
+
+    const { data } = await (supabase.from("reviews") as any)
+      .select("id")
+      .eq("order_id", resolvedId)
+      .maybeSingle();
+
+    return !!data;
+  } catch {
+    return false;
+  }
+}
+
 export function subscribeToOrder(orderId: string, onStageChange: (stage: KitchenStage) => void) {
   const cleanId = orderId.replace("#", "").toLowerCase();
 

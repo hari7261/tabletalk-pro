@@ -2,26 +2,47 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, ChefHat, ConciergeBell, Loader2, Receipt, XCircle } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import {
+  Check,
+  CheckCircle2,
+  ChefHat,
+  ConciergeBell,
+  Heart,
+  Loader2,
+  MessageSquare,
+  Receipt,
+  Send,
+  Sparkles,
+  Star,
+  ThumbsUp,
+  XCircle,
+} from "lucide-react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { CustomerShell } from "@/components/food/CustomerShell";
 import { inr, type KitchenStage } from "@/lib/menu-data";
-import { resolveShortOrderCode, subscribeToOrder } from "@/lib/services/orders";
+import {
+  checkOrderHasReviewed,
+  resolveShortOrderCode,
+  submitOrderReview,
+  subscribeToOrder,
+} from "@/lib/services/orders";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
 import { supabase } from "@/lib/supabase";
 
 /* ── Stages must match what the KDS uses ── */
 const stages: { key: KitchenStage; label: string; detail: string; icon: typeof Receipt }[] = [
-  { key: "received",  label: "Received",  detail: "Kitchen accepted your order",           icon: Receipt },
-  { key: "preparing", label: "Preparing", detail: "Chef is prepping your dishes",          icon: ChefHat },
-  { key: "ready",     label: "Ready",     detail: "Plated and ready to leave the pass",    icon: ConciergeBell },
-  { key: "served",    label: "Served",    detail: "Enjoy your meal!",                      icon: Check },
+  { key: "received", label: "Received", detail: "Kitchen accepted your order", icon: Receipt },
+  { key: "preparing", label: "Preparing", detail: "Chef is prepping your dishes", icon: ChefHat },
+  { key: "ready", label: "Ready", detail: "Plated and ready to leave the pass", icon: ConciergeBell },
+  { key: "served", label: "Served", detail: "Enjoy your meal!", icon: Check },
 ];
 
 const stageIndexMap: Record<string, number> = {};
-stages.forEach((s, i) => { stageIndexMap[s.key] = i; });
+stages.forEach((s, i) => {
+  stageIndexMap[s.key] = i;
+});
 
 interface OrderItem {
   name: string;
@@ -31,6 +52,7 @@ interface OrderItem {
 }
 
 interface OrderSnapshot {
+  id: string;
   tableNumber: string;
   stage: KitchenStage;
   items: OrderItem[];
@@ -67,6 +89,7 @@ async function fetchOrderSnapshot(orderId: string): Promise<OrderSnapshot | null
     if (error || !order) return null;
 
     return {
+      id: order.id,
       tableNumber: order.table_number,
       stage: order.kitchen_stage as KitchenStage,
       items: (order.order_items || []).map((i: any) => ({
@@ -99,12 +122,45 @@ function TrackContent() {
     reviews: 0,
   });
 
-  // ── 1. Load restaurant info ──
+  // Review & Feedback State
+  const [hasReviewed, setHasReviewed] = useState(false);
+  const [checkingReview, setCheckingReview] = useState(false);
+  const [overallRating, setOverallRating] = useState(5);
+  const [foodRating, setFoodRating] = useState(5);
+  const [serviceRating, setServiceRating] = useState(5);
+  const [itemRatings, setItemRatings] = useState<Record<string, number>>({});
+  const [reviewComments, setReviewComments] = useState("");
+  const [reviewerName, setReviewerName] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
+
+  // Quick feedback tags
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const feedbackTags = [
+    "Delicious Food 😋",
+    "Fast Service ⚡",
+    "Perfect Temperature ♨️",
+    "Generous Portions 🍽️",
+    "Courteous Staff 💖",
+    "Great Ambience ✨",
+  ];
+
+  // ── 1. Load restaurant info & user ──
   useEffect(() => {
     fetchRestaurantInfo().then((res) => setRestaurant(res));
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user) {
+        setReviewerName(
+          data.user.user_metadata?.name ||
+          data.user.user_metadata?.full_name ||
+          data.user.email?.split("@")[0] ||
+          ""
+        );
+      }
+    });
   }, []);
 
-  // ── 2. Fetch current order state from DB (not hardcoded) ──
+  // ── 2. Fetch current order state from DB ──
   useEffect(() => {
     if (!orderId) {
       setLoading(false);
@@ -116,12 +172,28 @@ function TrackContent() {
         setOrder(snap);
         const idx = stageIndexMap[snap.stage];
         if (idx !== undefined) setStep(idx);
+
+        // Pre-fill item ratings
+        const initialItemRatings: Record<string, number> = {};
+        snap.items.forEach((item) => {
+          initialItemRatings[item.name] = 5;
+        });
+        setItemRatings(initialItemRatings);
+
+        // Check if already reviewed
+        if (snap.stage === "served") {
+          setCheckingReview(true);
+          checkOrderHasReviewed(orderId).then((reviewed) => {
+            setHasReviewed(reviewed);
+            setCheckingReview(false);
+          });
+        }
       }
       setLoading(false);
     });
   }, [orderId]);
 
-  // ── 3. Subscribe to Supabase Realtime for live kitchen updates (KDS pushes here) ──
+  // ── 3. Subscribe to Supabase Realtime for live kitchen updates ──
   useEffect(() => {
     if (!orderId) return;
 
@@ -129,18 +201,75 @@ function TrackContent() {
       const idx = stageIndexMap[newStage];
       if (idx !== undefined) {
         setStep(idx);
-        setOrder((prev) => prev ? { ...prev, stage: newStage } : prev);
+        setOrder((prev) => (prev ? { ...prev, stage: newStage } : prev));
         const stageObj = stages[idx];
         if (stageObj) {
           toast.success(stageObj.label, { description: stageObj.detail });
+        }
+
+        // When status becomes "served", verify review state
+        if (newStage === "served") {
+          checkOrderHasReviewed(orderId).then((reviewed) => {
+            setHasReviewed(reviewed);
+          });
         }
       }
     });
     return cleanup;
   }, [orderId]);
 
-  // NO demo timer — only real updates from the kitchen
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
 
+  const setItemRating = (itemName: string, rating: number) => {
+    setItemRatings((prev) => ({ ...prev, [itemName]: rating }));
+  };
+
+  const handleSubmitFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order) return;
+
+    setSubmittingReview(true);
+    try {
+      // Build rich review summary text including per-item scores and tags
+      const itemScores = Object.entries(itemRatings)
+        .map(([name, score]) => `${name}: ${score}★`)
+        .join(", ");
+
+      const tagsText = selectedTags.length > 0 ? `[Highlights: ${selectedTags.join(", ")}] ` : "";
+      const customComment = reviewComments.trim() ? reviewComments.trim() : "Great dining experience!";
+      const fullReviewText = `${tagsText}${customComment}${itemScores ? ` (Dish Ratings: ${itemScores})` : ""}`;
+
+      const res = await submitOrderReview({
+        orderId: order.id,
+        customerName: reviewerName.trim() || `Table ${order.tableNumber} Diner`,
+        rating: overallRating,
+        foodQualityRating: foodRating,
+        serviceRating: serviceRating,
+        text: fullReviewText,
+      });
+
+      if (!res.success) {
+        throw new Error(res.error || "Failed to submit feedback");
+      }
+
+      toast.success("Thank you for your feedback! ⭐", {
+        description: "Your review has been shared with our kitchen team.",
+      });
+      setReviewSubmitted(true);
+      setHasReviewed(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Error submitting review";
+      toast.error(msg);
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const isServed = order?.stage === "served";
   const progress = stages.length > 1 ? (step / (stages.length - 1)) * 100 : 0;
   const tableNumber = order?.tableNumber || restaurant.table || "—";
 
@@ -161,7 +290,7 @@ function TrackContent() {
           <XCircle className="mx-auto size-12 text-muted-foreground" />
           <h1 className="mt-4 text-xl font-bold">Order not found</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            We couldn't find an order with ID "{orderId}". It may have expired or the link is incorrect.
+            We couldn&apos;t find an order with ID &quot;{orderId}&quot;. It may have expired or the link is incorrect.
           </p>
           <Link
             href="/menu"
@@ -176,13 +305,16 @@ function TrackContent() {
 
   return (
     <CustomerShell>
-      <div className="mx-auto max-w-2xl px-4 pt-8 pb-12">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Order {orderId}</p>
+      <div className="mx-auto max-w-2xl px-4 pt-8 pb-16">
+        {/* Header */}
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          Order {orderId}
+        </p>
         <h1 className="mt-1 text-2xl font-bold">
-          {step === stages.length - 1 ? "Served — enjoy! 🎉" : "Your food is on its way"}
+          {isServed ? "Served — Enjoy your meal! 🎉" : "Your food is on its way"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Table {tableNumber} · {restaurant.name || "Restaurant"} · Live updates from kitchen
+          Table {tableNumber} · {restaurant.name || "Saffron & Co."} · Live updates from kitchen
         </p>
 
         {/* ── Progress bar ── */}
@@ -202,9 +334,8 @@ function TrackContent() {
               return (
                 <li key={s.key} className="flex items-start gap-4">
                   <span
-                    className={`grid size-10 shrink-0 place-items-center rounded-2xl transition-all duration-300 ${
-                      done ? "gradient-warm text-primary-foreground shadow-warm" : "bg-surface text-muted-foreground"
-                    } ${active ? "scale-110" : ""}`}
+                    className={`grid size-10 shrink-0 place-items-center rounded-2xl transition-all duration-300 ${done ? "gradient-warm text-primary-foreground shadow-warm" : "bg-surface text-muted-foreground"
+                      } ${active ? "scale-110" : ""}`}
                   >
                     <s.icon className="size-5" />
                   </span>
@@ -212,7 +343,7 @@ function TrackContent() {
                     <p className={`text-sm font-semibold ${done ? "" : "text-muted-foreground"}`}>{s.label}</p>
                     <p className="text-xs text-muted-foreground">{s.detail}</p>
                   </div>
-                  {active && step < stages.length - 1 && (
+                  {active && !isServed && (
                     <span className="ml-auto flex items-center gap-1.5 self-center rounded-full bg-surface-warm px-3 py-1 text-[11px] font-semibold text-primary">
                       <span className="relative flex size-2">
                         <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
@@ -221,7 +352,7 @@ function TrackContent() {
                       Live
                     </span>
                   )}
-                  {((done && i < step) || (active && step === stages.length - 1)) && (
+                  {((done && i < step) || (active && isServed)) && (
                     <Check className="ml-auto size-4 shrink-0 self-center text-success" />
                   )}
                 </li>
@@ -230,9 +361,248 @@ function TrackContent() {
           </ol>
         </div>
 
-        {/* ── Order items from DB ── */}
-        <div className="surface-card mt-4 p-5">
-          <h2 className="text-sm font-semibold">Order items</h2>
+        {/* ── CONDITIONAL FEEDBACK SECTION (APPEARS ONLY AFTER SERVED) ── */}
+        {isServed && (
+          <section className="mt-6 animate-[var(--animate-fade-up)]">
+            {hasReviewed || reviewSubmitted ? (
+              /* Already Reviewed State */
+              <div className="surface-card p-6 text-center border-2 border-success/30 bg-success/5">
+                <div className="mx-auto grid size-14 place-items-center rounded-full bg-success/20 text-success">
+                  <CheckCircle2 className="size-8" />
+                </div>
+                <h2 className="mt-4 text-xl font-bold">Feedback Received!</h2>
+                <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
+                  Thank you for dining at {restaurant.name || "Saffron & Co."}! Your review helps our chefs and team continually improve.
+                </p>
+                <div className="mt-5 flex items-center justify-center gap-3">
+                  <Link
+                    href={`/orders/${encodeURIComponent(orderId)}`}
+                    className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-5 py-2.5 text-xs font-semibold hover:bg-surface"
+                  >
+                    <Receipt className="size-3.5" /> View Receipt
+                  </Link>
+                  <Link
+                    href="/menu"
+                    className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground hover:opacity-95"
+                  >
+                    Order More Dishes
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              /* Interactive Review & Feedback Form */
+              <div className="surface-card p-6 sm:p-7 border-2 border-primary/20 shadow-[var(--shadow-lift)]">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-11 place-items-center rounded-2xl bg-primary/10 text-primary">
+                    <Sparkles className="size-6" />
+                  </span>
+                  <div>
+                    <h2 className="text-xl font-bold tracking-tight">How was your dining experience?</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Your meal is served! Please rate the dishes and let our chefs know how we did.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSubmitFeedback} className="mt-6 space-y-6">
+                  {/* Overall Star Rating */}
+                  <div className="rounded-2xl bg-surface p-4 text-center">
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                      Overall Experience
+                    </label>
+                    <div className="flex justify-center gap-2">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setOverallRating(star)}
+                          className="press p-1 hover:scale-125 transition-transform"
+                          aria-label={`Rate ${star} stars`}
+                        >
+                          <Star
+                            className={`size-8 transition-colors ${star <= overallRating ? "fill-accent text-accent" : "text-border"
+                              }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-primary">
+                      {overallRating === 5
+                        ? "⭐⭐⭐⭐⭐ Exceptional!"
+                        : overallRating === 4
+                          ? "⭐⭐⭐⭐ Really Good"
+                          : overallRating === 3
+                            ? "⭐⭐⭐ Average"
+                            : "Needs Improvement"}
+                    </p>
+                  </div>
+
+                  {/* Item-by-Item Ratings */}
+                  <div>
+                    <h3 className="text-sm font-bold mb-3 flex items-center gap-2">
+                      <ChefHat className="size-4 text-primary" /> Rate the items you ordered:
+                    </h3>
+                    <div className="space-y-3">
+                      {order.items.map((item, idx) => {
+                        const score = itemRatings[item.name] || 5;
+                        return (
+                          <div
+                            key={idx}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-border bg-card p-3.5"
+                          >
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                {item.name} <span className="text-xs text-muted-foreground font-normal">×{item.qty}</span>
+                              </p>
+                              {item.options && item.options.length > 0 && (
+                                <p className="text-[11px] text-muted-foreground">{item.options.join(", ")}</p>
+                              )}
+                            </div>
+
+                            {/* Stars for this item */}
+                            <div className="flex items-center gap-1 self-start sm:self-auto">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                  key={star}
+                                  type="button"
+                                  onClick={() => setItemRating(item.name, star)}
+                                  className="press p-0.5 hover:scale-110 transition-transform"
+                                  aria-label={`Rate ${item.name} ${star} stars`}
+                                >
+                                  <Star
+                                    className={`size-5 transition-colors ${star <= score ? "fill-accent text-accent" : "text-border"
+                                      }`}
+                                  />
+                                </button>
+                              ))}
+                              <span className="ml-1 text-xs font-bold w-4 text-center">{score}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Food Quality & Service Ratings */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="rounded-2xl border border-border bg-card p-3.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Food Taste & Quality</span>
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setFoodRating(s)}
+                              className="press"
+                            >
+                              <Star
+                                className={`size-4 ${s <= foodRating ? "fill-accent text-accent" : "text-border"
+                                  }`}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-border bg-card p-3.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold">Service & Ambience</span>
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setServiceRating(s)}
+                              className="press"
+                            >
+                              <Star
+                                className={`size-4 ${s <= serviceRating ? "fill-accent text-accent" : "text-border"
+                                  }`}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quick Compliment / Tag Chips */}
+                  <div>
+                    <label className="block text-xs font-semibold text-muted-foreground mb-2">
+                      Quick Highlights (Tap to select)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {feedbackTags.map((tag) => {
+                        const selected = selectedTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleTag(tag)}
+                            className={`press rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${selected
+                              ? "bg-primary text-primary-foreground font-semibold shadow-sm"
+                              : "bg-surface border border-border text-muted-foreground hover:bg-card"
+                              }`}
+                          >
+                            {tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Feedback Comments Box */}
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
+                      Comments & Suggestions
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="What did you like the most? Any suggestions for our kitchen or service team?"
+                      value={reviewComments}
+                      onChange={(e) => setReviewComments(e.target.value)}
+                      className="w-full rounded-2xl border border-border bg-surface p-3.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors resize-none"
+                    />
+                  </div>
+
+                  {/* Diner Name (Optional) */}
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                      Your Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={`e.g. Table ${order.tableNumber} Guest`}
+                      value={reviewerName}
+                      onChange={(e) => setReviewerName(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+
+                  {/* Submit Button */}
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="press w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:opacity-95 transition-all disabled:opacity-50"
+                  >
+                    {submittingReview ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Send className="size-4" />
+                    )}
+                    {submittingReview ? "Submitting Review..." : "Submit Dining Feedback ✨"}
+                  </button>
+                </form>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── Order summary card ── */}
+        <div className="surface-card mt-6 p-5">
+          <h2 className="text-sm font-semibold">Order Summary</h2>
           <ul className="mt-3 divide-y divide-border">
             {order.items.map((item, i) => (
               <li key={i} className="py-2.5 text-sm border-b border-border/50 last:border-b-0">
@@ -261,12 +631,20 @@ function TrackContent() {
         </div>
 
         {/* ── Actions ── */}
-        <Link
-          href="/menu"
-          className="press mt-5 flex w-full items-center justify-center rounded-full border border-border bg-card py-3.5 text-sm font-semibold"
-        >
-          Order something else
-        </Link>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <Link
+            href={`/orders/${encodeURIComponent(orderId)}`}
+            className="press flex items-center justify-center gap-1.5 rounded-full border border-border bg-card py-3 text-xs font-semibold hover:bg-surface"
+          >
+            <Receipt className="size-3.5" /> View Receipt
+          </Link>
+          <Link
+            href="/menu"
+            className="press flex items-center justify-center rounded-full border border-border bg-card py-3 text-xs font-semibold hover:bg-surface"
+          >
+            Order more dishes
+          </Link>
+        </div>
       </div>
     </CustomerShell>
   );
@@ -274,7 +652,13 @@ function TrackContent() {
 
 export default function TrackPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="size-8 animate-spin text-primary" /></div>}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Loader2 className="size-8 animate-spin text-primary" />
+        </div>
+      }
+    >
       <TrackContent />
     </Suspense>
   );

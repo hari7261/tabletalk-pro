@@ -12,6 +12,7 @@ import {
   Flame,
   LayoutGrid,
   Loader2,
+  MessageSquareHeart,
   Package,
   Plus,
   Search,
@@ -338,6 +339,12 @@ export default function StockManagementPage() {
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <LayoutGrid className="size-4" /> Tables
+            </Link>
+            <Link
+              href="/admin/feedback"
+              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
+            >
+              <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
             </Link>
             <button
               type="button"

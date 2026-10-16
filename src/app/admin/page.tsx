@@ -7,9 +7,11 @@ import {
   ChefHat,
   IndianRupee,
   LayoutGrid,
+  MessageSquareHeart,
   Package,
   Percent,
   ShoppingBag,
+  Star,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -98,6 +100,12 @@ export default function AdminPage() {
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <Package className="size-4 text-primary" /> Stock
+            </Link>
+            <Link
+              href="/admin/feedback"
+              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
+            >
+              <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
             </Link>
           </div>
         </header>
@@ -217,6 +225,21 @@ export default function AdminPage() {
                   <p className="mt-1 font-semibold">{value}</p>
                 </div>
               ))}
+              <Link
+                href="/admin/feedback"
+                className="press col-span-2 flex items-center justify-between rounded-2xl bg-surface hover:bg-surface-warm p-4 border border-border/60 hover:border-primary/40 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="size-8 rounded-xl bg-amber-500/10 text-amber-500 grid place-items-center">
+                    <Star className="size-4 fill-amber-500" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Guest Feedback & Reviews</p>
+                    <p className="font-semibold text-sm">View all ratings & comments</p>
+                  </div>
+                </div>
+                <span className="text-xs font-semibold text-primary">Open →</span>
+              </Link>
             </div>
           </section>
         </div>

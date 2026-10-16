@@ -16,16 +16,22 @@ export default function CartPage() {
   const [code, setCode] = useState("");
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
-    name: "Saffron & Co.",
+    name: "Restaurant",
     tagline: "",
     address: "",
-    table: "T-14",
-    rating: 4.8,
+    table: "",
+    rating: 0,
     reviews: 0,
   });
 
   useEffect(() => {
-    fetchRestaurantInfo().then((res) => setRestaurant(res));
+    const savedTable = typeof window !== "undefined" ? localStorage.getItem("active_table_number") || "" : "";
+    fetchRestaurantInfo().then((res) => {
+      setRestaurant({
+        ...res,
+        table: savedTable || res.table || "1",
+      });
+    });
     fetchMenuItems().then((items) => setMenuList(items));
   }, []);
 
@@ -139,7 +145,7 @@ export default function CartPage() {
               <input
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="Try SAFFRON20"
+                placeholder="Enter promo code (e.g. FIRSTBITE)"
                 className="flex-1 rounded-full border border-border bg-card px-4 py-3 text-sm uppercase outline-none"
               />
               <button
