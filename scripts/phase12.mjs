@@ -222,5 +222,35 @@ await consoleCall("assign", {
   role: "Support",
 });
 await denied(target(1));
+await login(admin);
+const workspace=async(section,id=null,op="list",fields={})=>(await one(`select tt_workspace('${section}',${id?"'"+id+"'":"null"},0,'','','${op}','${JSON.stringify(fields)}') as result`)).result;
+assert.equal((await one(`select tt_permissions('${r2}')->'admin' as ok`)).ok,false);
+assert.equal((await one(`select count(*)::int as n from tables where restaurant_id='${r2}'`)).n,0)
+assert.equal((await workspace("settings")).venues.length,0)
+assert.equal((await workspace("plans")).records.length,0)
+assert.equal((await workspace("overview")).history.length,0)
+await workspace("new",null,"create",{name:"Child",parent:r,slug:"child",email:"other@example.test",tables:1,trial:true,plan:"Test",days:30});
+const child=(await one("select id from restaurants where slug='child'")).id
+const enable=(id,active)=>workspace("restaurants",id,"toggle",{id,active})
+assert.equal((await workspace("restaurants",r)).venues.length,2)
+assert.equal((await workspace("restaurants")).venues.some(x=>x.restaurant_id===child),false)
+await enable(r,false)
+assert.equal((await workspace("restaurants",child)).venues[0].parent_blocked,true)
+await login(other)
+await denied("select tt_workspace('overview')")
+assert.equal((await one(`select tt_permissions('${child}')->'admin' as ok`)).ok,false)
+assert.equal((await one(`select count(*)::int as n from tt_tables('${child}')`)).n,0)
+await login(admin)
+await enable(r,true)
+await login(other)
+assert.equal((await one(`select tt_permissions('${child}')->'admin' as ok`)).ok,true)
+await login(admin)
+await enable(child,false)
+await enable(r,false)
+await enable(r,true)
+assert.equal((await workspace("restaurants",child)).venues[0].active,false)
+await denied(`select tt_workspace('restaurants','${r}',0,'','','toggle','{"id":"${child}","active":true}')`)
+await run("set role anon")
+await denied("select tt_workspace('settings')")
 console.log("PASS");
 await db.close();

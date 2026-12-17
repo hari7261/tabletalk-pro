@@ -17,7 +17,7 @@ try {
     if (req.url() === root + "/api" && req.postDataJSON()?.op === "list")
       extraLists++;
   });
-  await p.goto(root + "/roles");
+  await p.goto(root + "/restaurants");
   await p.waitForURL(root + "/login");
   await p.screenshot({ path: "/tmp/signin.png" });
   await p.fill("[name=email]", "test@example.test");
@@ -39,6 +39,7 @@ try {
   await p.getByRole("button", { name: /Suspend / }).click();
   await p.getByRole("alertdialog").waitFor();
   await p.getByRole("button", { name: "Cancel" }).click();
+  await p.getByRole("button",{name:"Owner",exact:true}).click();
   await p.getByRole("button", { name: "Send reset link" }).click();
   await p.getByRole("button", { name: "Confirm" }).click();
   await p.getByText("Password reset requested").waitFor();
@@ -98,6 +99,7 @@ try {
     409,
   );
   await p.goto(root + "/restaurants/1");
+  await p.getByRole("button",{name:"Owner",exact:true}).click();
   await p.fill("[name=password]", change.password);
   await p.fill("[name=confirm]", change.password);
   await p.getByRole("button", { name: "Change owner password" }).click();
@@ -154,6 +156,13 @@ try {
         errors.push([width, s]);
     }
   }
+  assert.equal(await p.locator("aside nav a").count(),6)
+  await p.goto(root+"/restaurants/1")
+  await p.waitForSelector("fieldset")
+  for(const name of ["Branches","Subscription","Features","Payments","Activity","Overview"]){
+    await p.locator(".detail-tabs").getByRole("button",{name,exact:true}).click()
+  }
+  await p.locator("summary.profile").click()
   await p.getByText("Sign out", { exact: true }).click();
   await p.waitForURL(root + "/login");
   assert.equal(

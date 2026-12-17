@@ -1,5 +1,4 @@
 "use client";
-import StaffInbox from "./StaffInbox";
 import {
   createContext,
   useContext,
@@ -77,7 +76,6 @@ export function StaffMenu() {
         <SheetDescription>Staff account</SheetDescription>
         <div className="mt-6 grid gap-6">
           <Branches access={access} />
-          {access.admin && <StaffInbox key={access.r} r={access.r} />}
           <button
             className="flex items-center gap-2 border-t py-4 text-sm font-semibold"
             onClick={logout}

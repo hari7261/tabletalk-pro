@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     originHost(req.headers.get("origin")!) !== req.headers.get("host")
   )
     return new Response(null, { status: 403 });
-  const { op, payload } = (await req.json().catch(() => null)) ?? {};
+  const { op, payload, view } = (await req.json().catch(() => null)) ?? {};
   if (
     typeof op !== "string" ||
     !payload ||
@@ -158,8 +158,8 @@ export async function POST(req: NextRequest) {
     if (op === "recover-owner") {
       // Never accept an email address or redirect destination from the browser.
       const current = await call(
-        "/rest/v1/rpc/tt_console",
-        { op: "list" },
+        "/rest/v1/rpc/tt_workspace",
+        { section: "restaurants", location_id: payload.id },
         token,
       );
       if (current.owner !== true)
@@ -251,8 +251,26 @@ export async function POST(req: NextRequest) {
           "Revision unavailable",
       });
     }
+    if (op === "session")
+      return NextResponse.json(
+        await call("/rest/v1/rpc/tt_console", { op }, token),
+      );
+    if (!view?.section)
+      return NextResponse.json({ error: "Missing workspace" }, { status: 400 });
     return NextResponse.json(
-      await call("/rest/v1/rpc/tt_console", { op, payload }, token),
+      await call(
+        "/rest/v1/rpc/tt_workspace",
+        {
+          section: view.section,
+          location_id: view.id ?? null,
+          page_no: view.page ?? 0,
+          search_text: view.search ?? "",
+          status_filter: view.status ?? "",
+          command: op,
+          fields: payload,
+        },
+        token,
+      ),
     );
   } catch (e) {
     const message = e instanceof Error ? e.message : "Request failed";

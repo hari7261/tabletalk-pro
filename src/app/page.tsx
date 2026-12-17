@@ -58,6 +58,8 @@ export default function TableEntryLandingPage() {
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-background px-4 py-12">
+      <button type="button" className="relative z-10 mx-auto block p-3 text-sm font-semibold text-primary" onClick={()=>{sessionStorage.removeItem("tt-venue");sessionStorage.removeItem("active_table_number");location.replace("/")}}>Change restaurant</button>
+
       <div className="pointer-events-none absolute -top-40 left-1/2 size-[600px] -translate-x-1/2 rounded-full bg-surface-warm blur-3xl" />
 
       <div className="surface-card relative w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-[var(--shadow-lift)] animate-[var(--animate-fade-up)]">
@@ -162,4 +164,5 @@ export default function TableEntryLandingPage() {
     </main>
   );
 }
+
 

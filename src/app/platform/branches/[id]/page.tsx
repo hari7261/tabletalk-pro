@@ -1,4 +1,2 @@
-import Gate from "@/app/platform/gate";
-export default function Page({ params }: { params: { id: string } }) {
-  return <Gate section="branches" id={params.id} />;
-}
+import {redirect} from "next/navigation";
+export default function Page({params}:{params:{id:string}}){redirect("/platform/restaurants/"+encodeURIComponent(params.id))}

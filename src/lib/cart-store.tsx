@@ -170,6 +170,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [dbCoupons, setDbCoupons] = useState<CouponData[]>([]);
 
   useEffect(() => {
+    if(!sessionStorage.getItem("tt-venue"))return;
     fetchRestaurantSettings().then(s=>setRate(s.taxRate));
     fetchCoupons().then((data) => setDbCoupons(data));
   }, []);
@@ -221,3 +222,4 @@ export function useCart() {
   if (!ctx) throw new Error("useCart must be used inside CartProvider");
   return ctx;
 }
+

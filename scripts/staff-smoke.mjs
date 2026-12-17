@@ -81,7 +81,7 @@ try {
         0,
       );
       await p.getByRole("button", { name: "Staff menu" }).click();
-      await p.getByText("Support & updates").waitFor();
+      await p.getByText("Staff account").waitFor();
       assert.equal(await p.locator("select").count(), count === 2 ? 1 : 0);
       await p.keyboard.press("Escape");
       assert.equal(
