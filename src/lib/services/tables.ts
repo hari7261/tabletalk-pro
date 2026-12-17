@@ -108,7 +108,8 @@ export async function updateTableStatus(
   }
 }
 
-export function subscribeToTableUpdates(onRefresh: () => void) {
+export function subscribeToTableUpdates(onRefresh: () => void, branch?:string) {
+  const scope=branch?{filter:"restaurant_id=eq."+branch}:{};
   const channel = supabase
     .channel("table-realtime-updates")
     .on(
@@ -116,6 +117,7 @@ export function subscribeToTableUpdates(onRefresh: () => void) {
       {
         event: "*",
         schema: "public",
+        ...scope,
         table: "tables",
       },
       () => {
@@ -127,6 +129,7 @@ export function subscribeToTableUpdates(onRefresh: () => void) {
       {
         event: "*",
         schema: "public",
+        ...scope,
         table: "orders",
       },
       () => {

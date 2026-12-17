@@ -9,11 +9,11 @@ export default function AppProviders({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  if (path === "/platform" || path.startsWith("/platform/"))
+  if (path==="/reset-password"||path === "/platform" || path.startsWith("/platform/"))
     return <>{children}</>;
   if (/^\/(admin|kds)(\/|$)/.test(path))
     return (
-      <AuthProvider>
+      <AuthProvider staff>
         {children}
         <Toaster position="top-center" richColors />
       </AuthProvider>

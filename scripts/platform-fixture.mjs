@@ -3,6 +3,7 @@ const venue = {
   restaurant_id: "1",
   name: "The Urban Kitchen",
   owner: "owner@example.test",
+  owner_id: "verified",
   active: true,
   slug: "the-urban-kitchen",
   plan: "Standard",
@@ -45,7 +46,22 @@ const data = {
   history: [],
 };
 http
-  .createServer((req, res) => {
+  .createServer(async (req, res) => {
+    let raw = "";
+    for await (const buf of req) raw += buf;
+    const body = JSON.parse(raw || "{}");
+    if (req.url.startsWith("/auth/v1/recover")) {
+      if (
+        body.email !== "owner@example.test" ||
+        !decodeURIComponent(req.url).endsWith("/reset-password")
+      )
+        res.statusCode = 400;
+      return res.end("{}");
+    }
+    if (req.headers.authorization === "Bearer employee")
+      return res.end(JSON.stringify({ ...data, owner: false }));
+    if (body.op) console.log(body.op);
+
     res.setHeader("Content-Type", "application/json");
     res.end(
       JSON.stringify(

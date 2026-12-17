@@ -24,9 +24,10 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          rel="stylesheet"
+          rel="stylesheet" media="print" id="tabletalk-fonts"
           href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         />
+        <script dangerouslySetInnerHTML={{__html:"document.getElementById('tabletalk-fonts').media='all'"}}/>
       </head>
       <body>
         <AppProviders>{children}</AppProviders>

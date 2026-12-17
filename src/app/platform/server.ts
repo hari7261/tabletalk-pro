@@ -16,11 +16,11 @@ export async function call(path: string, body: unknown, token?: string) {
   if (!response.ok) throw Error(data.message || "Access unavailable");
   return data;
 }
-export async function session() {
+export async function dashboard() {
   const token = cookies().get(key)?.value;
   if (!token) return null;
   try {
-    return await call("/rest/v1/rpc/tt_console", { op: "session" }, token);
+    return await call("/rest/v1/rpc/tt_console", { op: "list" }, token);
   } catch {
     return null;
   }

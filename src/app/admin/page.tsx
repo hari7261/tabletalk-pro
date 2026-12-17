@@ -22,8 +22,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } fro
 import { inr, type MenuItem } from "@/lib/menu-data";
 
 import { fetchRevenueAnalytics, type DayRevenue } from "@/lib/services/analytics";
-import { fetchMenuItems } from "@/lib/services/menu";
-import { fetchKitchenOrders, subscribeToKitchenQueue, type KitchenOrderData } from "@/lib/services/orders";
+import { db } from "@/lib/venue";
+import { fetchKitchenOrders, type KitchenOrderData } from "@/lib/services/orders";
 import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
 
@@ -34,7 +34,7 @@ export default function AdminPage() {
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [revenueData, setRevenueData] = useState<DayRevenue[]>([]);
   const [unavailable,fail]=useState(false);
-  const [topItems, setTopItems] = useState<MenuItem[]>([]);
+  const [topItems, setTopItems] = useState<Pick<MenuItem,"id"|"name"|"image"|"price">[]>([]);
   const [allItemsCount, setAllItemsCount] = useState(0);
   const [todayMetrics, setTodayMetrics] = useState({ revenue: 0, ordersCount: 0, avgTicket: 0 });
 
@@ -47,22 +47,27 @@ export default function AdminPage() {
       const {revenue,orders}=data[6];
       setTodayMetrics({revenue,ordersCount:orders,avgTicket:orders?Math.round(revenue/orders):0});
     }).catch(()=>{fail(true);setRevenueData([])});
-    fetchMenuItems().then((data) => {
-      setAllItemsCount(data.length);
-      setTopItems(data.slice(0, 5));
-    });
-
   }, [staff.kitchen]);
 
   useEffect(() => {
-    loadData();
-    const unsub1 = staff.kitchen ? subscribeToKitchenQueue(loadData) : () => {};
-    const unsub2 = subscribeToTableUpdates(loadData);
-    return () => {
-      unsub1();
-      unsub2();
+    let live=true;
+    let timer:ReturnType<typeof setTimeout>;
+    const refresh=()=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>{if(live)loadData()},180);
     };
-  }, [loadData, staff.kitchen]);
+    loadData();
+    // Orders and tables already share a realtime subscription.
+    const unsubscribe=subscribeToTableUpdates(refresh,staff.r);
+    db.from("menu_items").select("id,name,image_url,price",{count:"exact"})
+      .eq("restaurant_id",staff.r).order("name").limit(5)
+      .then(({data,count}:{data:{id:string;name:string;image_url:string;price:number}[]|null;count:number|null})=>{
+        if(!live||!data)return;
+        setAllItemsCount(count??data.length);
+        setTopItems(data.map(item=>({...item,image:item.image_url,price:Number(item.price)})));
+      });
+    return ()=>{live=false;clearTimeout(timer);unsubscribe()};
+  }, [loadData,staff.r]);
 
   const totalBookingsToday = tableList.reduce((acc, t) => acc + (t.todayBookings || 0), 0);
 

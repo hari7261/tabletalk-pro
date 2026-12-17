@@ -12,6 +12,11 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   await p.route("https://**", (r) => r.abort());
   const root = "http://localhost:" + (process.env.PORT || 3123) + "/platform";
+  let extraLists = 0;
+  p.on("request", (req) => {
+    if (req.url() === root + "/api" && req.postDataJSON()?.op === "list")
+      extraLists++;
+  });
   await p.goto(root + "/roles");
   await p.waitForURL(root + "/login");
   await p.screenshot({ path: "/tmp/signin.png" });
@@ -34,6 +39,26 @@ try {
   await p.getByRole("button", { name: /Suspend / }).click();
   await p.getByRole("alertdialog").waitFor();
   await p.getByRole("button", { name: "Cancel" }).click();
+  await p.getByRole("button", { name: "Send reset link" }).click();
+  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.getByText("Password reset requested").waitFor();
+  const send = async (token, expectedOwner) =>
+    (
+      await p.request.post(root + "/api", {
+        headers: {
+          origin: new URL(root).origin,
+          cookie: "tt-console=" + token,
+        },
+        data: {
+          op: "recover-owner",
+          payload: { id: "1", expectedOwner, email: "wrong@example.test" },
+        },
+      })
+    ).status();
+  assert.equal(await send("employee", "verified"), 403);
+  assert.equal(await send("local", "old"), 409);
+  assert.equal(await send("local", "verified"), 200);
+
   await p.setViewportSize({ width: 360, height: 800 });
   await p.getByRole("button", { name: "Toggle navigation" }).click();
   await p.getByRole("dialog").waitFor();
@@ -77,6 +102,43 @@ try {
   }
   await p.getByText("Sign out").click();
   await p.waitForURL(root + "/login");
+  assert.equal(extraLists, 0);
+  await p.goto(new URL("/reset-password", root).href);
+  await p.getByText(/link is invalid or expired/).waitFor();
+  const user = { id: "owner", email: "owner@example.test" };
+  let changed = false;
+  await p.route("http://127.0.0.1:4567/auth/v1/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "PUT") changed = true;
+    await route.fulfill({
+      json: user,
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+        "access-control-allow-methods": "GET,PUT,POST",
+      },
+    });
+  });
+  const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url");
+  const mock = [
+    enc({ alg: "HS256" }),
+    enc({ exp: Math.floor(Date.now() / 1000) + 3600, sub: "owner" }),
+    enc("fixture"),
+  ].join(".");
+  await p.goto(
+    new URL(
+      "/reset-password?test=1#type=recovery&access_token=" +
+        mock +
+        "&refresh_token=fixture",
+      root,
+    ).href,
+  );
+  await p.getByText(/Changing the password for/).waitFor();
+  await p.fill("[name=password]", "only-a-fixture-1");
+  await p.fill("[name=confirm]", "only-a-fixture-1");
+  await p.getByRole("button", { name: "Save password" }).click();
+  await p.getByText(/Password updated/).waitFor();
+  assert(changed);
   assert.deepEqual(errors, []);
   console.log("PASS");
 } finally {

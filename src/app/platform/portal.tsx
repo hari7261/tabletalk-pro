@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode, type FormEvent } from "react";
 import {
   LayoutDashboard,
@@ -72,6 +73,7 @@ type Venue = {
   slug: string;
   parent_id: string | null;
   owner: string | null;
+  owner_id: string | null;
   active: boolean;
   trial: boolean;
   expires_at: string | null;
@@ -179,13 +181,15 @@ function choice(label: string, name: string, list: string[], initial?: string) {
   );
 }
 export default function Portal({
+  initial,
   section: s,
   id,
 }: {
+  initial: Data;
   section: Section;
   id?: string;
 }) {
-  const [data, set] = useState<Data>(),
+  const [data, set] = useState<Data | undefined>(initial),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
     [decision, decide] = useState<Decision>(),
@@ -205,6 +209,10 @@ export default function Portal({
     success("");
     try {
       const result = await request(op, payload);
+      if (op === "recover-owner") {
+        success("Password reset requested");
+        return;
+      }
       if (op === "logout") {
         location.replace("/platform/login");
         return;
@@ -221,7 +229,7 @@ export default function Portal({
             : "/platform/restaurants",
         );
       if (op !== "list") success("Changes saved");
-      if (op === "list")
+      if (op === "list" && s === "system-health")
         fetch("/api/razorpay/availability")
           .then((r) => r.json())
           .then((x) => payment(x.enabled))
@@ -234,7 +242,15 @@ export default function Portal({
     }
   }
   useEffect(() => {
-    run("list");
+    if (s === "system-health") {
+      request("health")
+        .then(report)
+        .catch(() => report({ Checks: "Unavailable" }));
+      fetch("/api/razorpay/availability")
+        .then((r) => r.json())
+        .then((x) => payment(x.enabled))
+        .catch(() => payment(undefined));
+    }
     const check = () => {
       if (!document.hidden)
         request("session")
@@ -391,7 +407,8 @@ export default function Portal({
       )}
       {!items.length && <p>No matching locations.</p>}
       {items.map((x) => (
-        <a
+        <Link
+          prefetch={false}
           key={x.restaurant_id}
           className="line"
           href={
@@ -411,7 +428,7 @@ export default function Portal({
           </span>
           <em data-state={state(x)}>{state(x)}</em>
           <ArrowUpRight size={16} />
-        </a>
+        </Link>
       ))}
     </article>
   );
@@ -477,7 +494,10 @@ export default function Portal({
     )
       body = (
         <article>
-          Location unavailable. <a href="/platform">Overview</a>
+          Location unavailable.{" "}
+          <Link prefetch={false} href="/platform">
+            Overview
+          </Link>
         </article>
       );
     else
@@ -494,9 +514,12 @@ export default function Portal({
               {v.tables} tables · {v.usage} orders this month
             </p>
             {v.parent_id && (
-              <a href={"/platform/restaurants/" + v.parent_id}>
+              <Link
+                prefetch={false}
+                href={"/platform/restaurants/" + v.parent_id}
+              >
                 Parent restaurant
-              </a>
+              </Link>
             )}
             {can("locations") &&
               action((v.active ? "Suspend " : "Activate ") + v.name, "toggle", {
@@ -507,6 +530,31 @@ export default function Portal({
           <div className="grid2">
             {can("renew") && renew(v)}
             {can("features") && features(v)}
+            {d.owner && v.owner && v.owner_id && (
+              <article>
+                <h2>Owner password</h2>
+                <p>
+                  Send a reset link to {v.owner}. The owner chooses the new
+                  password for all locations using this account.
+                </p>
+                <button
+                  className="light"
+                  onClick={() =>
+                    decide({
+                      label:
+                        "Send a password reset link to " +
+                        v.owner +
+                        " for " +
+                        v.name,
+                      apply: () =>
+                        run("recover-owner", { id, expectedOwner: v.owner_id }),
+                    })
+                  }
+                >
+                  Send reset link
+                </button>
+              </article>
+            )}
             {can("locations") && (
               <form onSubmit={submit("owner", { id })}>
                 <h2>Transfer ownership</h2>
@@ -897,8 +945,8 @@ export default function Portal({
                 const Icon =
                   icons[(Object.keys(pages) as Section[]).indexOf(k)];
                 return (
-                  <motion.a
-                    whileTap={{ scale: 0.98 }}
+                  <Link
+                    prefetch={false}
                     key={k}
                     aria-current={
                       k === (s === "new" ? "restaurants" : s)
@@ -909,7 +957,7 @@ export default function Portal({
                   >
                     <Icon size={17} />
                     {pages[k][0]}
-                  </motion.a>
+                  </Link>
                 );
               })}
             </div>
@@ -942,18 +990,22 @@ export default function Portal({
                 <RefreshCw size={16} />
               </motion.div>
             </button>
-            <a className="profile" href="/platform/profile">
+            <Link prefetch={false} className="profile" href="/platform/profile">
               <UserRound size={17} />
               {d.role}
-            </a>
+            </Link>
           </header>
           <div className="title">
             <h1>{v?.name || pages[s][0]}</h1>
             {can("locations") &&
               ["overview", "restaurants", "branches"].includes(s) && (
-                <a className="cta" href="/platform/restaurants/new">
+                <Link
+                  prefetch={false}
+                  className="cta"
+                  href="/platform/restaurants/new"
+                >
                   <Plus size={17} /> Add location
-                </a>
+                </Link>
               )}
           </div>
           {error && <p role="alert">{error}</p>}
