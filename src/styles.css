@@ -261,24 +261,59 @@
   filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.8));
 }
 
-/* Print Styles for Verified Bill Receipt */
+/* Let the thermal driver choose roll length. Limit ink to the TM-T82II print area. */
 @media print {
-  body * {
-    visibility: hidden;
+  @page { margin: 0; }
+
+  body:has(#thermal-bill) {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: white !important;
   }
-  #receipt-print-area,
-  #receipt-print-area * {
-    visibility: visible;
+
+  body *:has(#thermal-bill) { display: contents !important; }
+  body:has(#thermal-bill) *:not(:has(#thermal-bill), #thermal-bill, #thermal-bill *) {
+    display: none !important;
   }
-  #receipt-print-area {
-    position: relative;
-    margin: 20px auto !important;
-    width: 100% !important;
-    max-width: 480px !important;
-    box-shadow: none !important;
-    border: 1px solid #E3D9C6 !important;
-    border-radius: 16px !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+
+  #thermal-bill {
+    display: block !important;
+    width: min(70mm, 100%);
+    margin: 0 auto;
+    padding: 2mm 0 3mm;
+    color: black;
+    background: white;
+    font: 10pt/1.25 Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
+
+  #thermal-bill header, #thermal-bill footer p { text-align: center; }
+  #thermal-bill header, #thermal-bill th {
+    border-bottom: 1px dashed black;
+    padding-bottom: 1mm;
+  }
+  #thermal-bill header strong { font-size: 13pt; }
+  #thermal-bill table {
+    width: 100%;
+    margin: 1mm 0;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  #thermal-bill :is(th, td) { padding: .6mm 0; vertical-align: top; }
+  #thermal-bill :is(th, td):nth-child(n+2) {
+    width: 1%;
+    padding-left: 2mm;
+    text-align: right;
+    white-space: nowrap;
+  }
+  #thermal-bill :is(tr, footer, header) { break-inside: avoid; }
+  #thermal-bill footer, #thermal-bill footer div:last-of-type {
+    border-top: 1px dashed black;
+    padding-top: 1mm;
+  }
+  #thermal-bill footer div { display: flex; justify-content: space-between; }
+  #thermal-bill footer div:last-of-type { font-size: 12pt; margin-top: 1mm; }
+  #thermal-bill footer p { margin: 2mm 0 0; }
 }
