@@ -374,6 +374,41 @@ export default function OrderDetailPage() {
 
   return (
     <CustomerShell>
+      <section id="thermal-bill" hidden>
+        <header>
+          <strong>{restaurant?.name || "Saffron & Co."}</strong>
+          {restaurant?.address && <div>{restaurant.address}</div>}
+          <b>DINE-IN RECEIPT</b>
+        </header>
+        <div>Order {order.id}</div>
+        <div>Table {order.tableNumber} · {order.createdAt}</div>
+        <div>Kitchen {order.kitchenStage}</div>
+        <div>Payment {order.paymentStatus} · {order.paymentMethod === "counter" ? "Counter / Cash" : "Online / UPI"}</div>
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Qty</th><th>Amount</th></tr>
+          </thead>
+          <tbody>
+            {order.items.map((item, index) => (
+              <tr key={index}>
+                <td>
+                  {item.name}
+                  {!!item.options?.length && <div>{item.options.join(", ")}</div>}
+                </td>
+                <td>{item.qty}</td>
+                <td>{inr(item.lineTotal)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <footer>
+          <div>Subtotal <span>{inr(order.subtotal)}</span></div>
+          {order.discount > 0 && <div>Discount <span>-{inr(order.discount)}</span></div>}
+          <div>Taxes &amp; GST (5%) <span>{inr(order.tax)}</span></div>
+          <div><b>TOTAL</b> <b>{inr(order.grandTotal)}</b></div>
+          <p>Thank you for dining with us!</p>
+        </footer>
+      </section>
       {/* Top Header & Actions Bar */}
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-4 pb-4 pt-6 max-w-lg mx-auto">
         <div className="flex items-center gap-3">
