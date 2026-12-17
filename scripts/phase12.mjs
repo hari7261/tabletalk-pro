@@ -204,5 +204,23 @@ await consoleCall("remove", { email: "other@example.test" });
 await login(other);
 await denied("select tt_console()");
 await denied(`select tt_inbox('${r}')`);
+const target = (n) =>
+  "select tt_owner_target('" + r2 + "','" + customer + "'," + n + ") as target";
+await denied(target(1));
+await login(admin);
+await denied(target(1));
+await run(
+  "reset role; insert into tt_private.original_owners values ('" +
+    customer +
+    "')",
+);
+await login(admin);
+await denied(target(2));
+assert.equal((await one(target(1))).target, customer);
+await consoleCall("assign", {
+  email: "customer@example.test",
+  role: "Support",
+});
+await denied(target(1));
 console.log("PASS");
 await db.close();

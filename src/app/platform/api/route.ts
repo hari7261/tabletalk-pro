@@ -57,6 +57,104 @@ export async function POST(req: NextRequest) {
     }
     if (!token)
       return NextResponse.json({ error: "Please sign in" }, { status: 401 });
+    if (
+      [
+        "provision-owner",
+        "change-owner-password",
+        "change-my-password",
+      ].includes(op)
+    ) {
+      if (
+        typeof payload.password !== "string" ||
+        payload.password.trim().length < 12 ||
+        new TextEncoder().encode(payload.password).length > 72
+      )
+        return NextResponse.json(
+          {
+            error:
+              "Choose a password of at least 12 characters and at most 72 bytes.",
+          },
+          { status: 400 },
+        );
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+      const headers = {
+        apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      };
+      try {
+        if (op === "change-my-password") {
+          const me = await call(
+            "/rest/v1/rpc/tt_console",
+            { op: "session" },
+            token,
+          );
+          const user = await fetch(url + "/auth/v1/user", {
+            headers,
+            cache: "no-store",
+          });
+          if (!user.ok) throw Error();
+          const { email, id } = await user.json();
+          if (
+            !email ||
+            id !== me.uid ||
+            typeof payload.current !== "string" ||
+            !payload.current
+          )
+            throw Error();
+          const verified = await call("/auth/v1/token?grant_type=password", {
+            email,
+            password: payload.current,
+          });
+          if (verified.user?.id !== id || !verified.access_token) throw Error();
+          const fresh = {
+            ...headers,
+            Authorization: "Bearer " + verified.access_token,
+          };
+          const updated = await fetch(url + "/auth/v1/user", {
+            method: "PUT",
+            headers: fresh,
+            body: JSON.stringify({
+              password: payload.password,
+              current_password: payload.current,
+            }),
+          });
+          await fetch(
+            url + "/auth/v1/logout?scope=" + (updated.ok ? "global" : "local"),
+            { headers: fresh, method: "POST" },
+          ).catch(() => null);
+          if (!updated.ok) throw Error();
+          const out = NextResponse.json({ changed: true });
+          out.cookies.set(key, "", { ...cookie, maxAge: 0 });
+          return out;
+        }
+        const response = await fetch(url + "/functions/v1/tabletalk-owner", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ op, payload }),
+          cache: "no-store",
+        });
+        const result = await response.json();
+        if (!response.ok || !(result.created || result.changed))
+          return NextResponse.json(
+            { error: result.error || "Unable to manage this owner login." },
+            { status: response.ok ? 400 : response.status },
+          );
+        return NextResponse.json(result);
+      } catch {
+        return NextResponse.json(
+          {
+            error:
+              op === "change-my-password"
+                ? "Check your current password and choose a different new password."
+                : "Unable to confirm changes. Refresh before trying again.",
+          },
+          { status: 400 },
+        );
+      }
+    }
+    if (Object.keys(payload).some((k) => /password|confirm|current/i.test(k)))
+      return NextResponse.json({ error: "Invalid field" }, { status: 400 });
     if (op === "recover-owner") {
       // Never accept an email address or redirect destination from the browser.
       const current = await call(
