@@ -1,9 +1,19 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 
-import { getCurrentCustomerProfile, signOutCustomer, type CustomerProfileData } from "@/lib/services/auth";
+import {
+  getCurrentCustomerProfile,
+  signOutCustomer,
+  type CustomerProfileData,
+} from "@/lib/services/auth";
 import { supabase } from "@/lib/supabase";
 
 interface AuthContextValue {
@@ -16,7 +26,13 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({
+  children,
+  staff = false,
+}: {
+  children: ReactNode;
+  staff?: boolean;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<CustomerProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,52 +45,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    supabase.auth.getUser().then(({ data: { user }, error }) => {
-      if (mounted) {
-        const hasToken = typeof window !== "undefined" && Object.keys(localStorage).some(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
-        
-        if (error || (!user && hasToken)) {
-          supabase.auth.signOut().then(() => {
-            if (typeof window !== "undefined") {
-              const tokenKey = Object.keys(localStorage).find(k => k.startsWith("sb-") && k.endsWith("-auth-token"));
-              if (tokenKey) localStorage.removeItem(tokenKey);
-            }
-            if (mounted) {
-              setUser(null);
-              setProfile(null);
-              setLoading(false);
-            }
-          });
-          return;
-        }
-
-        setUser(user);
-        if (user) {
-          getCurrentCustomerProfile().then((prof) => {
-            if (mounted) setProfile(prof);
-          });
-        }
-        setLoading(false);
-      }
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!mounted) return;
-      const currentUser = session?.user || null;
-      setUser(currentUser);
-      if (currentUser) {
-        setTimeout(()=>{getCurrentCustomerProfile().then(prof=>{if(mounted)setProfile(prof)})},0);
-      } else {
-        if (mounted) setProfile(null);
-      }
+    // INITIAL_SESSION and subsequent sign-in events are emitted by the same client.
+    // Keep profile reads out of the staff authorization path.
+    let currentId: string | undefined;
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      const next = session?.user ?? null;
+      setUser(next);
       setLoading(false);
+      if (next?.id === currentId && event !== "USER_UPDATED") return;
+      currentId = next?.id;
+      setProfile(null);
+      if (!next || staff) return;
+      setTimeout(async () => {
+        if (!mounted || currentId !== next.id) return;
+        const profile = await getCurrentCustomerProfile();
+        if (mounted && currentId === next.id) setProfile(profile);
+      }, 0);
     });
-
     return () => {
       mounted = false;
-      authListener.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
-  }, []);
+  }, [staff]);
 
   const logout = async () => {
     await signOutCustomer();
@@ -83,7 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, refreshProfile, logout }}>
+    <AuthContext.Provider
+      value={{ user, profile, loading, refreshProfile, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -96,4 +92,3 @@ export function useAuth() {
   }
   return ctx;
 }
-

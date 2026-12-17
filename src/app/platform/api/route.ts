@@ -57,6 +57,61 @@ export async function POST(req: NextRequest) {
     }
     if (!token)
       return NextResponse.json({ error: "Please sign in" }, { status: 401 });
+    if (op === "recover-owner") {
+      // Never accept an email address or redirect destination from the browser.
+      const current = await call(
+        "/rest/v1/rpc/tt_console",
+        { op: "list" },
+        token,
+      );
+      if (current.owner !== true)
+        return NextResponse.json(
+          { error: "Platform owner required" },
+          { status: 403 },
+        );
+      const venue = current.venues?.find(
+        (v: { restaurant_id: string }) => v.restaurant_id === payload.id,
+      );
+      if (
+        !venue?.owner ||
+        !venue.owner_id ||
+        venue.owner_id !== payload.expectedOwner
+      )
+        return NextResponse.json(
+          { error: "Owner assignment changed. Refresh this page." },
+          { status: 409 },
+        );
+      const origin =
+        process.env.TABLETALK_SITE_URL || "https://bookmyfood.vercel.app";
+      const url = new URL("/reset-password", origin);
+      if (url.protocol !== "https:")
+        throw Error("Missing secure site configuration");
+      const response = await fetch(
+        process.env.NEXT_PUBLIC_SUPABASE_URL +
+          "/auth/v1/recover?redirect_to=" +
+          encodeURIComponent(url.href),
+        {
+          method: "POST",
+          cache: "no-store",
+          headers: {
+            apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: venue.owner }),
+        },
+      );
+      if (!response.ok)
+        return NextResponse.json(
+          {
+            error:
+              response.status === 429
+                ? "Too many requests. Try later."
+                : "Recovery request failed. Check email settings.",
+          },
+          { status: response.status === 429 ? 429 : 502 },
+        );
+      return NextResponse.json({ accepted: true });
+    }
     if (op === "health") {
       const started = Date.now();
       const me = await call(

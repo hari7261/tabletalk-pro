@@ -15,7 +15,7 @@ export function FoodCard({ item }: { item: MenuItem }) {
 
   return (
     <article className="surface-card group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
-      <Link href={`/item/${item.id}`} className="block group/link">
+      <Link prefetch={false} href={`/item/${item.id}`} className="block group/link">
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
             src={item.image}
