@@ -1,4 +1,5 @@
 "use client";
+import StaffInbox from "./StaffInbox";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-store";
@@ -8,13 +9,11 @@ import { db, venue, selectVenue } from "@/lib/venue";
 export default function Access({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const path = usePathname();
-  const scope = path.startsWith("/platform")
-    ? "platform"
-    : path.startsWith("/kds")
-      ? "kitchen"
-      : path.startsWith("/admin/feedback")
-        ? "feedback"
-        : "admin";
+  const scope = path.startsWith("/kds")
+    ? "kitchen"
+    : path.startsWith("/admin/feedback")
+      ? "feedback"
+      : "admin";
   const [access, set] = useState<any>();
   const [open, show] = useState(false);
   useEffect(() => {
@@ -32,25 +31,30 @@ export default function Access({ children }: { children: ReactNode }) {
       clearInterval(timer);
     };
   }, [user]);
-  if (loading || (user && access?.uid !== user.id)) return <p className="p-8">Checking access…</p>;
+  if (loading || (user && access?.uid !== user.id))
+    return <p className="p-8">Checking access…</p>;
   if (!user)
     return (
       <main className="mx-auto max-w-md p-8">
-        <h1 className="text-2xl font-bold">{scope === "platform" ? "Super Admin sign in" : "Staff access"}</h1>
+        <h1 className="text-2xl font-bold">Staff access</h1>
         <button
           className="mt-6 rounded-full bg-primary p-3 text-primary-foreground"
           onClick={() => show(true)}
         >
           Sign in to TableTalk
         </button>
-        <AuthModal isOpen={open} onClose={() => show(false)} onSuccess={() => show(false)} />
+        <AuthModal
+          isOpen={open}
+          onClose={() => show(false)}
+          onSuccess={() => show(false)}
+        />
       </main>
     );
   return (
     <>
       <nav className="flex flex-wrap items-center gap-4 border-b bg-card px-5 py-3 text-sm">
         <a href="/">TableTalk</a>
-        {access.platform && <a href="/platform">Platform</a>}
+        {access.admin && access.r && <StaffInbox key={access.r} r={access.r} />}
         {access.admin && <a href="/admin">Restaurant</a>}
         {access.kitchen && <a href="/kds">Kitchen</a>}
         <select
@@ -79,7 +83,8 @@ export default function Access({ children }: { children: ReactNode }) {
         children
       ) : (
         <main className="p-8">
-          Access unavailable. Choose an authorized branch or contact the platform administrator.
+          Access unavailable. Choose an authorized branch or contact the
+          platform administrator.
         </main>
       )}
     </>

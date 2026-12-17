@@ -1,0 +1,58 @@
+import http from "node:http";
+const venue = {
+  restaurant_id: "1",
+  name: "The Urban Kitchen",
+  owner: "owner@example.test",
+  active: true,
+  slug: "the-urban-kitchen",
+  plan: "Standard",
+  usage: 245,
+  tables: 5,
+};
+const data = {
+  uid: "test",
+  role: "Owner",
+  rights: [
+    "locations",
+    "plans",
+    "renew",
+    "features",
+    "billing",
+    "support",
+    "announce",
+    "audit",
+    "analytics",
+  ],
+  owner: true,
+  venues: [
+    venue,
+    {
+      ...venue,
+      name: "Westside Cafe",
+      restaurant_id: "2",
+      parent_id: "1",
+      slug: "westside",
+      usage: 96,
+      trial: true,
+    },
+  ],
+  plans: [{ name: "Standard", monthly_inr: 500 }],
+  archived: [],
+  records: [],
+  roles: [],
+  users: [],
+  months: [],
+  history: [],
+};
+http
+  .createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify(
+        req.url.startsWith("/auth/")
+          ? { access_token: "local", expires_in: 3600 }
+          : data,
+      ),
+    );
+  })
+  .listen(4567, "127.0.0.1");

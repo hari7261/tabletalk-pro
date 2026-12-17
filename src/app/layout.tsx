@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import "@/styles.css";
-import { AuthProvider } from "@/lib/auth-store";
-import { CartProvider } from "@/lib/cart-store";
-import { Toaster } from "@/components/ui/sonner";
+import AppProviders from "@/components/AppProviders";
 
 export const metadata: Metadata = {
   title: "TableTalk Pro — Smart QR Scan & Dine-In Ordering",
@@ -31,13 +29,9 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <AuthProvider>
-          <CartProvider>
-            {children}
-            <Toaster position="top-center" richColors />
-          </CartProvider>
-        </AuthProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );
 }
+
