@@ -1,0 +1,20 @@
+export const pages = {
+  overview: ["Overview", ""],
+  restaurants: ["Restaurants", ""],
+  branches: ["Branches", ""],
+  subscriptions: ["Subscriptions", "renew"],
+  plans: ["Plans", "plans"],
+  features: ["Feature access", "features"],
+  billing: ["Billing", "billing"],
+  analytics: ["Analytics", "analytics"],
+  users: ["Platform users", "owner"],
+  roles: ["Roles", "owner"],
+  support: ["Support", "support"],
+  announcements: ["Announcements", "announce"],
+  "audit-logs": ["Audit logs", "audit"],
+  "system-health": ["System health", "owner"],
+  settings: ["Settings", "owner"],
+  profile: ["My profile", ""],
+  new: ["Add location", "locations"],
+} as const;
+export type Section = keyof typeof pages;
