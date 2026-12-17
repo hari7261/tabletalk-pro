@@ -14,12 +14,33 @@ try {
   const root = "http://localhost:" + (process.env.PORT || 3123) + "/platform";
   await p.goto(root + "/roles");
   await p.waitForURL(root + "/login");
+  await p.screenshot({ path: "/tmp/signin.png" });
   await p.fill("[name=email]", "test@example.test");
   await p.fill("[name=password]", "test");
   await p.click("form button");
   await p.waitForSelector(".metrics");
+  await p.waitForTimeout(600);
   await p.screenshot({ path: "/tmp/desktop.png" });
-  for (const width of [360, 1280]) {
+  assert.equal(
+    await p
+      .locator(".subscription-ring")
+      .evaluate((el) => getComputedStyle(el).boxShadow),
+    "none",
+  );
+  await p.getByRole("button", { name: "Upcoming renewals" }).click();
+  await p.getByText("No matching locations.").waitFor();
+  await p.getByRole("button", { name: "Locations", exact: true }).click();
+  await p.locator(".directory a").first().click();
+  await p.getByRole("button", { name: /Suspend / }).click();
+  await p.getByRole("alertdialog").waitFor();
+  await p.getByRole("button", { name: "Cancel" }).click();
+  await p.setViewportSize({ width: 360, height: 800 });
+  await p.getByRole("button", { name: "Toggle navigation" }).click();
+  await p.getByRole("dialog").waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [360, 1024, 1280]) {
     await p.setViewportSize({ width, height: 800 });
     for (const s of [
       "",
