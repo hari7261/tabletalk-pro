@@ -10,7 +10,7 @@ import { CustomerShell } from "@/components/food/CustomerShell";
 import { FoodCard } from "@/components/food/FoodCard";
 import { VegDot } from "@/components/food/VegDot";
 import { useCart } from "@/lib/cart-store";
-import { customizations, inr, type MenuItem, type MenuItemAddon } from "@/lib/menu-data";
+import { inr, type MenuItem, type MenuItemAddon } from "@/lib/menu-data";
 import { fetchItemAddons, fetchMenuItems } from "@/lib/services/menu";
 
 export default function ItemPage() {
@@ -20,7 +20,7 @@ export default function ItemPage() {
 
   const [item, setItem] = useState<MenuItem | null>(null);
   const [allItems, setAllItems] = useState<MenuItem[]>([]);
-  const [itemAddons, setItemAddons] = useState<MenuItemAddon[]>(customizations);
+  const [itemAddons, setItemAddons] = useState<MenuItemAddon[]>([]);
   const [loading, setLoading] = useState(true);
 
   const { add, lines, setQty, favorites, toggleFavorite } = useCart();
@@ -36,7 +36,7 @@ export default function ItemPage() {
     });
 
     fetchItemAddons(itemId).then((addons) => {
-      if (addons && addons.length > 0) {
+      if (addons) {
         setItemAddons(addons);
       }
     });
@@ -243,3 +243,4 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </section>
   );
 }
+

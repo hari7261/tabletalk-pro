@@ -11,7 +11,7 @@ import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableDat
 export default function TablesPage() {
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [restaurantSlug, setRestaurantSlug] = useState<string>("saffron-co");
+  const [restaurantSlug, setRestaurantSlug] = useState<string>("");
 
   const loadTables = useCallback(() => {
     fetchRestaurantTables().then((data) => setTableList(data));
@@ -60,7 +60,7 @@ export default function TablesPage() {
                 </span>
               </div>
               <p className="text-sm text-muted-foreground">
-                Manage restaurant tables & view today&apos;s bookings
+                Manage restaurant tables & view today&apos;s orders
               </p>
             </div>
           </div>
@@ -98,7 +98,7 @@ export default function TablesPage() {
 
           <div className="surface-card p-4">
             <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-              <CalendarCheck className="size-4 text-primary" /> Today&apos;s Bookings
+              <CalendarCheck className="size-4 text-primary" /> Today&apos;s Orders
             </div>
             <p className="mt-1 text-2xl font-bold text-primary">{totalBookingsToday}</p>
           </div>
@@ -138,7 +138,7 @@ export default function TablesPage() {
                     >
                       <CalendarCheck className="size-3.5" />
                       <span>
-                        {t.todayBookings} {t.todayBookings === 1 ? "booking today" : "bookings today"}
+                        {t.todayBookings} {t.todayBookings === 1 ? "order today" : "orders today"}
                       </span>
                     </span>
                   </div>
@@ -190,3 +190,4 @@ export default function TablesPage() {
     </main>
   );
 }
+

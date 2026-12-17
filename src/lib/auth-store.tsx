@@ -58,13 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
       const currentUser = session?.user || null;
       setUser(currentUser);
       if (currentUser) {
-        const prof = await getCurrentCustomerProfile();
-        if (mounted) setProfile(prof);
+        setTimeout(()=>{getCurrentCustomerProfile().then(prof=>{if(mounted)setProfile(prof)})},0);
       } else {
         if (mounted) setProfile(null);
       }
@@ -97,3 +96,4 @@ export function useAuth() {
   }
   return ctx;
 }
+

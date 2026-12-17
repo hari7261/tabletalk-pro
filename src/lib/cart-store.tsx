@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { fetchRestaurantSettings } from "./services/payment";
 import { fetchCoupons, type CouponData } from "./services/restaurant";
 import type { MenuItem } from "./menu-data";
 
@@ -36,7 +37,7 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-const STORAGE_KEY = "saffron-cart-v1";
+function cartKey(){return "tt-cart:"+sessionStorage.getItem("tt-venue")+":"+sessionStorage.getItem("active_table_number")}
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -47,7 +48,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = sessionStorage.getItem(cartKey());
       if (!raw) return;
       const parsed = JSON.parse(raw) as {
         lines?: CartLine[];
@@ -66,8 +67,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
+      sessionStorage.setItem(
+        cartKey(),
         JSON.stringify({ lines, favorites, coupon, cartExpiredAt }),
       );
     } catch {
@@ -165,15 +166,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]));
   }, []);
 
+  const [rate,setRate]=useState(0);
   const [dbCoupons, setDbCoupons] = useState<CouponData[]>([]);
 
   useEffect(() => {
+    fetchRestaurantSettings().then(s=>setRate(s.taxRate));
     fetchCoupons().then((data) => setDbCoupons(data));
   }, []);
 
   const applyCoupon = useCallback((code: string) => {
     const normalized = code.trim().toUpperCase();
-    if (dbCoupons.some((c) => c.code === normalized) || normalized === "SAFFRON20" || normalized === "FIRSTBITE") {
+    if (dbCoupons.some((c) => c.code === normalized)) {
       setCoupon(normalized);
       return true;
     }
@@ -186,9 +189,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return sum + (price + line.optionsPrice) * line.qty;
     }, 0);
     const activeCpn = dbCoupons.find((c) => c.code === coupon);
-    const percent = activeCpn ? activeCpn.discount_percent : coupon === "SAFFRON20" ? 0.2 : coupon === "FIRSTBITE" ? 0.15 : 0;
+    const percent = activeCpn ? activeCpn.discount_percent : 0;
     const discount = coupon ? Math.round(subtotal * percent) : 0;
-    const tax = Math.round((subtotal - discount) * 0.05);
+    const tax = Math.round((subtotal - discount) * rate / 100);
     return {
       lines,
       favorites,
@@ -208,7 +211,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       tax,
       total: subtotal - discount + tax,
     };
-  }, [lines, favorites, coupon, cartExpiredAt, timeLeft, add, setQty, remove, clear, toggleFavorite, applyCoupon, dbCoupons]);
+  }, [lines, favorites, coupon, cartExpiredAt, timeLeft, add, setQty, remove, clear, toggleFavorite, applyCoupon, dbCoupons, rate]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

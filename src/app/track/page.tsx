@@ -308,7 +308,7 @@ function TrackContent() {
       <div className="mx-auto max-w-2xl px-4 pt-8 pb-16">
         {/* Header */}
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          Order {orderId}
+          Order #{orderId.replace("#","").slice(0,8).toUpperCase()}
         </p>
         <h1 className="mt-1 text-2xl font-bold">
           {isServed ? "Served — Enjoy your meal! 🎉" : "Your food is on its way"}
@@ -663,3 +663,4 @@ export default function TrackPage() {
     </Suspense>
   );
 }
+

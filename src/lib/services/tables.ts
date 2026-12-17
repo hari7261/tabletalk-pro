@@ -1,3 +1,4 @@
+import { venue, db } from "@/lib/venue";
 import { supabase } from "@/lib/supabase";
 import type { TableStatus } from "@/lib/menu-data";
 
@@ -19,7 +20,7 @@ export async function fetchTodayTableBookings(): Promise<Record<string, number>>
 
     const { data, error } = await (supabase.from("orders") as any)
       .select("table_number")
-      .gte("created_at", isoToday);
+      .eq("restaurant_id",await venue()).gte("created_at", isoToday);
 
     if (error || !data) return {};
 
@@ -37,9 +38,13 @@ export async function fetchTodayTableBookings(): Promise<Record<string, number>>
   }
 }
 
-export async function fetchRestaurantTables(): Promise<RestaurantTableData[]> {
+export async function fetchRestaurantTables(publicOnly=false): Promise<RestaurantTableData[]> {
+  if(publicOnly){
+    const {data}=await db.rpc("tt_tables",{r:await venue()});
+    return (data||[]).map((t:any)=>({id:t.table_number,tableNumber:t.table_number,status:"available",seats:0,token:"",todayBookings:0}));
+  }
   const [tablesRes, bookingsMap] = await Promise.all([
-    (supabase.from("tables") as any).select("*").order("table_number", { ascending: true }),
+    (supabase.from("tables") as any).select("*").eq("restaurant_id",await venue()).order("table_number", { ascending: true }),
     fetchTodayTableBookings(),
   ]);
 
@@ -73,30 +78,9 @@ export async function validateTableNumberOrToken(input: string): Promise<{ valid
     ? `T-${rawDigits.padStart(2, "0")}`
     : `T-${cleanInput}`;
 
-  let query = (supabase.from("tables") as any).select("*").eq("is_active", true);
-
-  if (rawDigits) {
-    query = query.or(`table_number.eq.${cleanInput},table_number.eq.${formattedNum},token.eq.${cleanInput},table_number.eq.T-${rawDigits}`);
-  } else {
-    query = query.or(`table_number.eq.${cleanInput},token.eq.${cleanInput}`);
-  }
-
-  const { data, error } = await query;
-
-  if (error || !data || (data as any[]).length === 0) {
-    return { valid: false, error: `Table "${input}" not found in database.` };
-  }
-
-  // Exact match first, or first item in results
-  const match = (data as any[]).find(
-    (t) => t.table_number === cleanInput || t.table_number === formattedNum || t.token === cleanInput
-  ) || data[0];
-
-  return {
-    valid: true,
-    tableNumber: match.table_number,
-    token: match.token,
-  };
+  const rows=await fetchRestaurantTables(true);
+  const match=rows.find(t=>[cleanInput,formattedNum].includes(t.tableNumber.toUpperCase()));
+  return match?{valid:true,tableNumber:match.tableNumber}:{valid:false,error:"Table not available"};
 }
 
 export type TableStatusUpdateResult = { success: boolean; error?: string };
@@ -153,3 +137,4 @@ export function subscribeToTableUpdates(onRefresh: () => void) {
     supabase.removeChannel(channel);
   };
 }
+

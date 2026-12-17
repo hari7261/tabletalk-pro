@@ -50,7 +50,7 @@ export default function OrderHistoryPage() {
             {orders.map((order) => (
               <Link
                 key={order.rawId}
-                href={`/orders/${order.id.replace("#", "")}`}
+                href={`/orders/${order.rawId}`}
                 className="surface-card press flex items-center justify-between p-4 transition-colors hover:bg-surface-warm/50"
               >
                 <div>
@@ -80,3 +80,4 @@ export default function OrderHistoryPage() {
     </CustomerShell>
   );
 }
+

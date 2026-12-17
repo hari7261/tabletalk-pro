@@ -25,7 +25,7 @@ export default function TableEntryLandingPage() {
 
   useEffect(() => {
     fetchRestaurantInfo().then((res) => setRestaurant(res));
-    fetchRestaurantTables().then((tables) => setActiveTables(tables));
+    fetchRestaurantTables(true).then((tables) => setActiveTables(tables));
   }, []);
 
   const handleTableSubmit = async (e: React.FormEvent) => {
@@ -45,15 +45,15 @@ export default function TableEntryLandingPage() {
     }
 
     // Persist active table selection
-    localStorage.setItem("active_table_number", res.tableNumber);
+    sessionStorage.setItem("active_table_number", res.tableNumber);
     toast.success(`Seated at ${res.tableNumber}`, { description: "Opening menu..." });
-    router.push(`/menu?table=${encodeURIComponent(res.tableNumber)}`);
+    window.location.assign(`/menu?table=${encodeURIComponent(res.tableNumber)}`);
   };
 
   const handleQuickSelectTable = (tableNum: string) => {
-    localStorage.setItem("active_table_number", tableNum);
+    sessionStorage.setItem("active_table_number", tableNum);
     toast.success(`Seated at ${tableNum}`, { description: "Opening menu..." });
-    router.push(`/menu?table=${encodeURIComponent(tableNum)}`);
+    window.location.assign(`/menu?table=${encodeURIComponent(tableNum)}`);
   };
 
   return (
@@ -162,3 +162,4 @@ export default function TableEntryLandingPage() {
     </main>
   );
 }
+

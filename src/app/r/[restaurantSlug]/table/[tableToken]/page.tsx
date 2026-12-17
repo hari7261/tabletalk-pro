@@ -19,11 +19,12 @@ export default function QRTableEntryPage() {
     resolveTableContext(restaurantSlug, tableToken).then((res) => {
       if (!mounted) return;
       if (res.valid && res.restaurant && res.tableNumber) {
-        localStorage.setItem("active_table_number", res.tableNumber);
+        sessionStorage.setItem("tt-venue",res.restaurant.id!);
+        sessionStorage.setItem("active_table_number", res.tableNumber);
         toast.success(`Welcome to ${res.restaurant.name}!`, {
           description: `Seated at Table ${res.tableNumber}. Opening menu...`,
         });
-        router.push(`/menu?table=${encodeURIComponent(res.tableNumber)}`);
+        window.location.assign(`/menu?table=${encodeURIComponent(res.tableNumber)}`);
       } else {
         setError(res.error || "Invalid or expired QR code.");
       }
@@ -60,3 +61,4 @@ export default function QRTableEntryPage() {
     </main>
   );
 }
+

@@ -38,10 +38,10 @@ function MenuContent() {
 
   // Resolve table number client-side only to avoid hydration mismatch
   useEffect(() => {
-    const table = tableParam || localStorage.getItem("active_table_number") || "T-01";
+    const table = tableParam || sessionStorage.getItem("active_table_number") || "";
     setActiveTableNumber(table);
     if (tableParam) {
-      localStorage.setItem("active_table_number", tableParam);
+      sessionStorage.setItem("active_table_number", tableParam);
     }
   }, [tableParam]);
 
@@ -238,3 +238,4 @@ export default function MenuPage() {
     </Suspense>
   );
 }
+

@@ -44,7 +44,7 @@ export default function ProfilePage() {
 
         <div className="mx-auto mt-6 grid max-w-2xl grid-cols-3 gap-3">
           <Stat label="Orders" value={`${pastOrders.length}`} />
-          <Stat label="Points" value={`${profile?.loyalty_points || 100}`} />
+          <Stat label="Points" value={`${profile?.loyalty_points ?? 0}`} />
           <Stat label="Saved" value={inr(320)} />
         </div>
       </header>
@@ -55,10 +55,10 @@ export default function ProfilePage() {
             <Sparkles className="size-4 text-secondary" /> Loyalty Program
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            {profile?.loyalty_points || 100} points earned — free dessert on your next table visit!
+            {profile?.loyalty_points ?? 0} points earned
           </p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface">
-            <div className="h-full w-[65%] rounded-full gradient-warm" />
+            <div className="h-full hidden rounded-full gradient-warm" />
           </div>
         </div>
 
@@ -141,3 +141,4 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
