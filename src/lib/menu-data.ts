@@ -45,4 +45,4 @@ export type KitchenStage = "received" | "preparing" | "ready" | "served" | "canc
 export type PaymentStatus = "pending" | "paid" | "failed";
 
 export const inr = (value: number) =>
-  `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
+  `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;

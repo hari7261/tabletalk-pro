@@ -1,5 +1,6 @@
 "use client";
 
+import { db, venue } from "@/lib/venue";
 import Link from "next/link";
 import { ChevronLeft, Minus, Plus, Tag, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,9 +13,33 @@ import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
 
 export default function CartPage() {
-  const { lines, setQty, remove, subtotal, discount, tax, total, coupon, applyCoupon, removeCoupon, timeLeft } = useCart();
+  const {
+    lines,
+    setQty,
+    remove,
+    subtotal,
+    discount,
+    tax,
+    total,
+    coupon,
+    applyCoupon,
+    removeCoupon,
+    timeLeft,
+  } = useCart();
   const [code, setCode] = useState("");
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
+  const [channels, setChannels] = useState<{ online: boolean; counter: boolean }>();
+  useEffect(() => {
+    venue()
+      .then(async (r) => {
+        const { data } = await db.rpc("tt_channels", { r });
+        const gateway = await fetch("/api/razorpay/availability")
+          .then((res) => res.json())
+          .catch(() => ({ enabled: false }));
+        setChannels({ online: !!(data?.online && gateway.enabled), counter: !!data?.counter });
+      })
+      .catch(() => setChannels({ online: false, counter: false }));
+  }, []);
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
     name: "Restaurant",
     tagline: "",
@@ -25,11 +50,12 @@ export default function CartPage() {
   });
 
   useEffect(() => {
-    const savedTable = typeof window !== "undefined" ? localStorage.getItem("active_table_number") || "" : "";
+    const savedTable =
+      typeof window !== "undefined" ? sessionStorage.getItem("active_table_number") || "" : "";
     fetchRestaurantInfo().then((res) => {
       setRestaurant({
         ...res,
-        table: savedTable || res.table || "1",
+        table: savedTable || res.table,
       });
     });
     fetchMenuItems().then((items) => setMenuList(items));
@@ -40,7 +66,9 @@ export default function CartPage() {
       <CustomerShell>
         <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-6 text-center">
           <div>
-            <div className="mx-auto grid size-20 place-items-center rounded-3xl bg-surface-warm text-3xl">🍽️</div>
+            <div className="mx-auto grid size-20 place-items-center rounded-3xl bg-surface-warm text-3xl">
+              🍽️
+            </div>
             <h1 className="mt-5 text-2xl font-bold">Your cart is empty</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Add something delicious from the menu at table {restaurant.table}.
@@ -60,7 +88,11 @@ export default function CartPage() {
   return (
     <CustomerShell>
       <header className="flex items-center gap-3 px-4 pb-2 pt-6">
-        <Link href="/menu" aria-label="Back" className="press grid size-10 place-items-center rounded-full bg-card">
+        <Link
+          href="/menu"
+          aria-label="Back"
+          className="press grid size-10 place-items-center rounded-full bg-card"
+        >
           <ChevronLeft className="size-5" />
         </Link>
         <div>
@@ -106,11 +138,19 @@ export default function CartPage() {
                   <p className="mt-1 text-sm font-semibold">{inr((price + line.optionsPrice) * line.qty)}</p>
                   <div className="mt-2 flex items-center gap-3">
                     <div className="flex items-center gap-3 rounded-full border border-border px-3 py-1.5">
-                      <button type="button" aria-label="Decrease" onClick={() => setQty(line.key, line.qty - 1)}>
+                      <button
+                        type="button"
+                        aria-label="Decrease"
+                        onClick={() => setQty(line.key, line.qty - 1)}
+                      >
                         <Minus className="size-3.5" />
                       </button>
                       <span className="w-4 text-center text-sm font-semibold">{line.qty}</span>
-                      <button type="button" aria-label="Increase" onClick={() => setQty(line.key, line.qty + 1)}>
+                      <button
+                        type="button"
+                        aria-label="Increase"
+                        onClick={() => setQty(line.key, line.qty + 1)}
+                      >
                         <Plus className="size-3.5" />
                       </button>
                     </div>
@@ -136,7 +176,11 @@ export default function CartPage() {
           {coupon ? (
             <div className="flex items-center justify-between rounded-2xl bg-surface-warm px-4 py-3">
               <span className="text-sm font-semibold">{coupon} applied</span>
-              <button type="button" onClick={removeCoupon} className="text-xs text-muted-foreground underline">
+              <button
+                type="button"
+                onClick={removeCoupon}
+                className="text-xs text-muted-foreground underline"
+              >
                 Remove
               </button>
             </div>
@@ -145,7 +189,7 @@ export default function CartPage() {
               <input
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="Enter promo code (e.g. FIRSTBITE)"
+                placeholder="Enter promo code"
                 className="flex-1 rounded-full border border-border bg-card px-4 py-3 text-sm uppercase outline-none"
               />
               <button
@@ -165,7 +209,7 @@ export default function CartPage() {
         <div className="surface-card space-y-2 p-4 text-sm">
           <Row label="Item total" value={inr(subtotal)} />
           {discount > 0 && <Row label="Coupon discount" value={`− ${inr(discount)}`} accent />}
-          <Row label="GST (5%)" value={inr(tax)} />
+          <Row label="GST" value={inr(tax)} />
           <Row label="Table service" value="Free" />
           <div className="mt-2 flex items-center justify-between border-t border-border pt-3 text-base font-semibold">
             <span>Grand total</span>
@@ -173,18 +217,25 @@ export default function CartPage() {
           </div>
 
           <div className="mt-6 flex gap-2">
-            <Link
-              href="/checkout?mode=counter"
-              className="press flex-1 rounded-full border border-blue-500/20 bg-blue-500/10 backdrop-blur-md py-3.5 text-center text-sm font-semibold text-blue-600 hover:bg-blue-500/20 active:scale-95 shadow-[0_4px_16px_rgba(59,130,246,0.08)] transition-all duration-300"
-            >
-              Pay at counter
-            </Link>
-            <Link
-              href="/checkout?mode=online"
-              className="press flex-[1.4] rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:bg-primary/95 transition-colors"
-            >
-              Pay now · {inr(total)}
-            </Link>
+            {channels && !channels.counter && !channels.online && (
+              <p>Ordering is currently unavailable at this location.</p>
+            )}
+            {channels?.counter && (
+              <Link
+                href="/checkout?mode=counter"
+                className="press flex-1 rounded-full border border-blue-500/20 bg-blue-500/10 backdrop-blur-md py-3.5 text-center text-sm font-semibold text-blue-600 hover:bg-blue-500/20 active:scale-95 shadow-[0_4px_16px_rgba(59,130,246,0.08)] transition-all duration-300"
+              >
+                Pay at counter
+              </Link>
+            )}
+            {channels?.online && (
+              <Link
+                href="/checkout?mode=online"
+                className="press flex-[1.4] rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:bg-primary/95 transition-colors"
+              >
+                Pay now · {inr(total)}
+              </Link>
+            )}
           </div>
         </div>
       </div>

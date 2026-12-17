@@ -10,8 +10,8 @@ import { CustomerShell } from "@/components/food/CustomerShell";
 import { useAuth } from "@/lib/auth-store";
 import { useCart } from "@/lib/cart-store";
 import { inr } from "@/lib/menu-data";
-import { createSupabaseOrder } from "@/lib/services/orders";
-import { createRazorpayOrder, validateAndCalculateOrder, verifyRazorpaySignature } from "@/lib/services/payment";
+import { db, venue } from "@/lib/venue";
+import { validateAndCalculateOrder } from "@/lib/services/payment";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
 
 const methods = [
@@ -52,7 +52,7 @@ function CheckoutContent() {
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Client order token for idempotency
-  const clientOrderTokenRef = useRef<string>(`order_token_${Math.random().toString(36).substring(2, 12)}`);
+  const clientOrderTokenRef = useRef(false);
 
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
     name: "Restaurant",
@@ -68,11 +68,12 @@ function CheckoutContent() {
   const [currency, setCurrency] = useState("INR");
 
   useEffect(() => {
-    const savedTable = typeof window !== "undefined" ? localStorage.getItem("active_table_number") || "" : "";
+    const savedTable =
+      typeof window !== "undefined" ? sessionStorage.getItem("active_table_number") || "" : "";
     fetchRestaurantInfo().then((res) => {
       setRestaurant({
         ...res,
-        table: savedTable || res.table || "1",
+        table: savedTable || res.table,
       });
     });
     if (lines.length > 0) {
@@ -97,23 +98,60 @@ function CheckoutContent() {
       return;
     }
 
-    setBusy(true);
-
-    // 2. Dynamic Server-side Price & Inventory Recalculation
-    const calc = await validateAndCalculateOrder(lines, coupon);
-    if (!calc.valid) {
-      setBusy(false);
-      toast.error("Order validation failed", { description: calc.error });
+    if (!restaurant.table) {
+      toast.error("Select a table or scan a QR code first");
       return;
     }
-
+    if (clientOrderTokenRef.current) return;
+    clientOrderTokenRef.current = true;
+    setBusy(true);
     try {
-      let razorpayOrderId: string | undefined;
-      let razorpayPaymentId: string | undefined;
-      let razorpaySignature: string | undefined;
+      // 2. Dynamic Server-side Price & Inventory Recalculation
+      const calc = await validateAndCalculateOrder(lines, coupon);
+      if (!calc.valid) {
+        setBusy(false);
+        toast.error("Order validation failed", { description: calc.error });
+        return;
+      }
 
-      // 3. Razorpay Order Creation & Checkout (if online mode)
-      if (mode === "online") {
+      if (mode === "online" && !(await fetch("/api/razorpay/availability").then((res) => res.json())).enabled)
+        throw Error("Online payment is unavailable. Return to your cart for payment options.");
+      const r = await venue();
+      const basket = lines.map(({ itemId, qty, options }) => ({ itemId, qty, options }));
+      const key =
+        "checkout:" +
+        JSON.stringify([r, activeUser.id, restaurant.table, basket, coupon, mode, method, calc.grandTotal]);
+      const token = sessionStorage.getItem(key) || crypto.randomUUID();
+      sessionStorage.setItem(key, token);
+      const { data: order, error } = await db.rpc("tt_checkout", {
+        r,
+        seat: restaurant.table,
+        lines: basket,
+        code: coupon || null,
+        method: mode === "online" ? method : "counter",
+        token,
+        expected: calc.grandTotal,
+      });
+      if (error || !order)
+        throw Error(
+          error?.code === "P0001"
+            ? error.message
+            : "Checkout unavailable. Check your table and refresh the menu.",
+        );
+      const api = async (path: string, fields = {}) => {
+        const {
+          data: { session },
+        } = await db.auth.getSession();
+        const res = await fetch("/api/razorpay/" + path, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+          body: JSON.stringify({ id: order.id, ...fields }),
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error);
+        return result;
+      };
+      if (mode === "online" && !order.paid) {
         const loaded = await loadRazorpayScript();
         if (!loaded) {
           setBusy(false);
@@ -123,12 +161,17 @@ function CheckoutContent() {
           return;
         }
 
-        const rzp = await createRazorpayOrder(calc.grandTotal);
+        const rzp = await api("create-order");
 
-        const paymentResult = await new Promise<{ success: boolean; paymentId?: string; signature?: string; error?: string }>((resolve) => {
+        const paymentResult = await new Promise<{
+          success: boolean;
+          paymentId?: string;
+          signature?: string;
+          error?: string;
+        }>((resolve) => {
           const options = {
             key: rzp.keyId,
-            amount: Math.round(calc.grandTotal * 100),
+            amount: rzp.amount,
             currency: calc.currency || "INR",
             name: restaurant.name,
             description: `Table ${restaurant.table} Dine-in Order`,
@@ -173,59 +216,23 @@ function CheckoutContent() {
           return;
         }
 
-        const verified = await verifyRazorpaySignature({
-          razorpayOrderId: rzp.razorpayOrderId,
-          razorpayPaymentId: paymentResult.paymentId!,
-          razorpaySignature: paymentResult.signature!,
-        });
-
-        if (!verified) {
-          setBusy(false);
-          toast.error("Payment verification failed", {
-            description: "Signature verification failed. Please contact support.",
-          });
-          return;
-        }
-
-        razorpayOrderId = rzp.razorpayOrderId;
-        razorpayPaymentId = paymentResult.paymentId;
-        razorpaySignature = paymentResult.signature;
+        await api("verify-payment", paymentResult);
       }
-
-      // 4. Create Order in Supabase Database with Idempotency Token
-      const orderRes = await createSupabaseOrder({
-        table: restaurant.table,
-        customerId: activeUser.id,
-        items: lines.map((l) => ({
-          itemId: l.itemId,
-          name: l.itemTitle || "Ordered Item",
-          qty: l.qty,
-          unitPrice: l.unitPrice || 0,
-          optionsPrice: l.optionsPrice,
-          options: l.options,
-        })),
-        subtotal: calc.subtotal,
-        discount: calc.discount,
-        tax: calc.tax,
-        total: calc.grandTotal,
-        paymentMethod: mode === "online" ? method : "counter",
-        couponCode: coupon,
-        clientOrderToken: clientOrderTokenRef.current,
-        razorpayOrderId,
-        razorpayPaymentId,
-        razorpaySignature,
-      });
-
+      sessionStorage.removeItem(key);
+      const orderRes = { formattedId: order.id };
       setBusy(false);
       clear();
       toast.success(mode === "online" ? "Payment successful!" : "Order placed at counter", {
-        description: `Order ${orderRes.formattedId} · Table ${restaurant.table} · ${inr(calc.grandTotal)}`,
+        description: `Order #${orderRes.formattedId.slice(0, 8).toUpperCase()} · Table ${restaurant.table} · ${inr(calc.grandTotal)}`,
       });
       router.push(`/track?orderId=${encodeURIComponent(orderRes.formattedId)}`);
     } catch (err: unknown) {
       setBusy(false);
       const msg = err instanceof Error ? err.message : "Failed to place order";
       toast.error("Order processing error", { description: msg });
+    } finally {
+      clientOrderTokenRef.current = false;
+      setBusy(false);
     }
   };
 
@@ -240,8 +247,10 @@ function CheckoutContent() {
         <div className="surface-card mt-6 p-5">
           <div className="flex items-center justify-between">
             <div>
-              <span className="block text-sm text-muted-foreground">Server-Calculated Total</span>
-              <span className="block text-[11px] text-muted-foreground">Includes {taxRate}% GST ({currency})</span>
+              <span className="block text-sm text-muted-foreground">Estimated total</span>
+              <span className="block text-[11px] text-muted-foreground">
+                Includes {taxRate}% GST ({currency})
+              </span>
             </div>
             <span className="text-2xl font-bold">{inr(serverTotal)}</span>
           </div>
@@ -256,8 +265,9 @@ function CheckoutContent() {
                   key={m.id}
                   type="button"
                   onClick={() => setMethod(m.id)}
-                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
-                    }`}
+                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
+                    method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
+                  }`}
                 >
                   <span className="grid size-10 place-items-center rounded-2xl bg-surface">
                     <m.icon className="size-5 text-primary" />
@@ -270,15 +280,16 @@ function CheckoutContent() {
               ))}
             </div>
             <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · Dedicated payment model & webhook verification
+              <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · Dedicated payment model &
+              webhook verification
             </p>
           </>
         ) : (
           <div className="surface-card mt-6 flex gap-3 p-5">
             <Building2 className="size-5 shrink-0 text-primary" />
             <p className="text-sm text-muted-foreground">
-              Your order goes straight to the kitchen. Settle the bill at the counter when you're done — your table
-              number is attached automatically.
+              Your order goes straight to the kitchen. Settle the bill at the counter when you're done — your
+              table number is attached automatically.
             </p>
           </div>
         )}
@@ -289,7 +300,11 @@ function CheckoutContent() {
           onClick={handlePlaceOrder}
           className="press mt-8 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
         >
-          {busy ? "Processing order..." : mode === "online" ? `Pay ${inr(serverTotal)} with Razorpay` : "Place order"}
+          {busy
+            ? "Processing order..."
+            : mode === "online"
+              ? `Pay ${inr(serverTotal)} with Razorpay`
+              : "Place order"}
         </button>
 
         <AuthModal
@@ -307,7 +322,11 @@ function CheckoutContent() {
 
 export default function CheckoutPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading checkout...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading checkout...</div>
+      }
+    >
       <CheckoutContent />
     </Suspense>
   );

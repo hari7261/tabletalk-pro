@@ -1,3 +1,4 @@
+import { venue, db } from "@/lib/venue";
 import { supabase } from "@/lib/supabase";
 
 export interface RestaurantInfo {
@@ -13,7 +14,7 @@ export interface RestaurantInfo {
 
 export function getActiveTableNumber(): string {
   if (typeof window !== "undefined") {
-    const fromStorage = localStorage.getItem("active_table_number");
+    const fromStorage = sessionStorage.getItem("active_table_number");
     if (fromStorage && fromStorage.trim()) return fromStorage.trim();
   }
   return "";
@@ -21,7 +22,7 @@ export function getActiveTableNumber(): string {
 
 export function setActiveTableNumber(tableNum: string): void {
   if (typeof window !== "undefined" && tableNum && tableNum.trim()) {
-    localStorage.setItem("active_table_number", tableNum.trim());
+    sessionStorage.setItem("active_table_number", tableNum.trim());
   }
 }
 
@@ -39,31 +40,12 @@ export interface ReviewData {
   when: string;
 }
 
-export async function fetchRestaurantInfo(): Promise<RestaurantInfo> {
+export async function fetchRestaurantInfo(restaurantId?:string): Promise<RestaurantInfo> {
   let activeTable = getActiveTableNumber();
-
-  // If no table selected in localStorage, fetch the first active table from database
-  if (!activeTable) {
-    try {
-      const { data: firstTable } = await (supabase.from("tables") as any)
-        .select("table_number")
-        .eq("is_active", true)
-        .order("table_number", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (firstTable?.table_number) {
-        activeTable = firstTable.table_number;
-        setActiveTableNumber(activeTable);
-      }
-    } catch (err) {
-      console.warn("Could not fetch default table:", err);
-    }
-  }
 
   const { data, error } = await (supabase.from("restaurants") as any)
     .select("*")
-    .limit(1)
+    .eq("id",restaurantId || await venue())
     .maybeSingle();
 
   if (error || !data) {
@@ -72,7 +54,7 @@ export async function fetchRestaurantInfo(): Promise<RestaurantInfo> {
       name: "TableTalk Dining",
       tagline: "Smart Dine-In QR Ordering",
       address: "Main Restaurant",
-      table: activeTable || "1",
+      table: activeTable,
       rating: 4.8,
       reviews: 0,
     };
@@ -84,7 +66,7 @@ export async function fetchRestaurantInfo(): Promise<RestaurantInfo> {
     name: data.name,
     tagline: data.tagline || "",
     address: data.address || "",
-    table: activeTable || "1",
+    table: activeTable,
     rating: Number(data.rating || 4.8),
     reviews: data.reviews_count || 0,
   };
@@ -101,13 +83,7 @@ export async function resolveTableContext(restaurantSlug: string, tableToken: st
     return { valid: false, error: "Restaurant not found in database." };
   }
 
-  const { data: tbl, error: tblErr } = await (supabase.from("tables") as any)
-    .select("*")
-    .eq("restaurant_id", rest.id)
-    .eq("token", tableToken)
-    .eq("is_active", true)
-    .maybeSingle();
-
+  const {data:tbl,error:tblErr}=await db.rpc("tt_tables",{r:rest.id,qr:tableToken}).maybeSingle();
   if (tblErr || !tbl) {
     return { valid: false, error: "Table QR code not found in database." };
   }
@@ -115,7 +91,7 @@ export async function resolveTableContext(restaurantSlug: string, tableToken: st
   return {
     valid: true,
     restaurant: {
-      name: rest.name,
+      id: rest.id, name: rest.name,
       tagline: rest.tagline || "Modern Indian Kitchen",
       address: rest.address || "Main Street",
       table: tbl.table_number,
@@ -129,7 +105,7 @@ export async function resolveTableContext(restaurantSlug: string, tableToken: st
 export async function fetchCoupons(): Promise<CouponData[]> {
   const { data, error } = await (supabase.from("coupons") as any)
     .select("*")
-    .eq("active", true);
+    .eq("restaurant_id",await venue()).eq("active",true);
 
   if (error || !data) {
     console.error("Error fetching coupons from database:", error);
@@ -146,7 +122,7 @@ export async function fetchCoupons(): Promise<CouponData[]> {
 export async function fetchReviews(): Promise<ReviewData[]> {
   const { data, error } = await (supabase.from("reviews") as any)
     .select("*")
-    .order("created_at", { ascending: false });
+    .eq("restaurant_id",await venue()).order("created_at", { ascending: false });
 
   if (error || !data) {
     console.error("Error fetching reviews from database:", error);
@@ -206,7 +182,7 @@ export async function fetchAdminFeedbacks(): Promise<AdminFeedbackItem[]> {
           )
         )
       `)
-      .order("created_at", { ascending: false });
+      .eq("restaurant_id",await venue()).order("created_at", { ascending: false });
 
     if (error || !data) return [];
 
@@ -271,3 +247,4 @@ export function subscribeToReviews(onNewReview: () => void) {
     supabase.removeChannel(channel);
   };
 }
+

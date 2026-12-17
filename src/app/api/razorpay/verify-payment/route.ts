@@ -1,44 +1,29 @@
-import { createHmac } from "node:crypto";
-import { NextResponse } from "next/server";
-
-export async function POST(request: Request) {
+import { matches, capture, orderContext } from "../server";
+export async function POST(req: Request) {
   try {
-    const body = await request.json();
-    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body;
-
-    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
-      return NextResponse.json(
-        { error: "Missing required signature verification fields" },
-        { status: 400 }
-      );
-    }
-
-    const rawSecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!rawSecret) {
-      return NextResponse.json(
-        { error: "Razorpay credentials are not configured on the server" },
-        { status: 500 }
-      );
-    }
-
-    const secret = rawSecret.trim().replace(/^["']|["']$/g, "");
-
-    // Signature structure: order_id | payment_id
-    const payload = `${razorpayOrderId}|${razorpayPaymentId}`;
-    const expectedSignature = createHmac("sha256", secret)
-      .update(payload)
-      .digest("hex");
-
-    if (expectedSignature === razorpaySignature) {
-      return NextResponse.json({ success: true });
-    } else {
-      return NextResponse.json(
-        { success: false, error: "Payment verification failed: signature mismatch" },
-        { status: 400 }
-      );
-    }
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Razorpay payment verification error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    const { db, o, body, headers, secret } = await orderContext(req, true);
+    const { data } = await db.from("payments").select("provider_order_id").eq("order_id", o.id).single();
+    const id = body.paymentId;
+    if (
+      !data ||
+      typeof id !== "string" ||
+      !/^pay_[a-zA-Z0-9]+$/.test(id) ||
+      !matches(data.provider_order_id + "|" + id, body.signature, secret)
+    )
+      throw Error();
+    const response = await fetch("https://api.razorpay.com/v1/payments/" + id, {
+      headers,
+      cache: "no-store",
+    });
+    if (!response.ok) throw Error();
+    const payment = await response.json();
+    if (payment.id !== id || payment.order_id !== data.provider_order_id) throw Error();
+    await capture(payment, null);
+    return Response.json({ success: true });
+  } catch {
+    return Response.json(
+      { error: "Payment not yet confirmed. Check order history before paying again." },
+      { status: 409 },
+    );
   }
 }

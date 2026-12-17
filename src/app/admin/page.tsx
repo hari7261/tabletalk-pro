@@ -19,7 +19,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 
 import { inr, type MenuItem } from "@/lib/menu-data";
-import { supabase } from "@/lib/supabase";
+
 import { fetchRevenueAnalytics, type DayRevenue } from "@/lib/services/analytics";
 import { fetchMenuItems } from "@/lib/services/menu";
 import { fetchKitchenOrders, subscribeToKitchenQueue, type KitchenOrderData } from "@/lib/services/orders";
@@ -31,6 +31,7 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<KitchenOrderData[]>([]);
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [revenueData, setRevenueData] = useState<DayRevenue[]>([]);
+  const [unavailable,fail]=useState(false);
   const [topItems, setTopItems] = useState<MenuItem[]>([]);
   const [allItemsCount, setAllItemsCount] = useState(0);
   const [restaurantName, setRestaurantName] = useState("Restaurant");
@@ -40,30 +41,17 @@ export default function AdminPage() {
     fetchRestaurantInfo().then((r) => setRestaurantName(r.name));
     fetchKitchenOrders().then((data) => setOrders(data));
     fetchRestaurantTables().then((data) => setTableList(data));
-    fetchRevenueAnalytics().then((data) => setRevenueData(data));
+    fetchRevenueAnalytics().then(data=>{
+      fail(false);
+      setRevenueData(data);
+      const {revenue,orders}=data[6];
+      setTodayMetrics({revenue,ordersCount:orders,avgTicket:orders?Math.round(revenue/orders):0});
+    }).catch(()=>{fail(true);setRevenueData([])});
     fetchMenuItems().then((data) => {
       setAllItemsCount(data.length);
       setTopItems(data.slice(0, 5));
     });
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    (supabase.from("orders") as any)
-      .select("grand_total")
-      .gte("created_at", today.toISOString())
-      .then(({ data }: { data: { grand_total: number }[] | null }) => {
-        if (data && data.length > 0) {
-          const rev = data.reduce((sum, o) => sum + Number(o.grand_total || 0), 0);
-          const count = data.length;
-          setTodayMetrics({
-            revenue: rev,
-            ordersCount: count,
-            avgTicket: Math.round(rev / count),
-          });
-        } else {
-          setTodayMetrics({ revenue: 0, ordersCount: 0, avgTicket: 0 });
-        }
-      });
   }, []);
 
   useEffect(() => {
@@ -117,26 +105,26 @@ export default function AdminPage() {
         <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Kpi
             icon={<ShoppingBag className="size-5" />}
-            label="Orders today"
-            value={`${todayMetrics.ordersCount}`}
+            label="Paid orders today"
+            value={unavailable?"Unavailable":String(todayMetrics.ordersCount)}
             delta="Live from database"
           />
           <Kpi
             icon={<IndianRupee className="size-5" />}
             label="Revenue today"
-            value={inr(todayMetrics.revenue)}
+            value={unavailable?"Unavailable":inr(todayMetrics.revenue)}
             delta="Live from database"
           />
           <Kpi
             icon={<CalendarCheck className="size-5" />}
-            label="Table bookings today"
+            label="Table orders today"
             value={`${totalBookingsToday}`}
             delta={`${tableList.length} tables active`}
           />
           <Kpi
             icon={<Percent className="size-5" />}
             label="Avg. ticket"
-            value={inr(todayMetrics.avgTicket)}
+            value={unavailable?"Unavailable":inr(todayMetrics.avgTicket)}
             delta="Per table order"
           />
         </section>
@@ -144,7 +132,7 @@ export default function AdminPage() {
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           <section className="surface-card p-5 lg:col-span-2">
             <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
-              <BarChart3 className="size-4 text-primary" /> Revenue this week
+              <BarChart3 className="size-4 text-primary" /> Paid sales · Last 7 days (IST)
             </h2>
             <div className="mt-4 h-64">
               <ResponsiveContainer width="100%" height="100%">
@@ -175,7 +163,7 @@ export default function AdminPage() {
                 <li key={o.id} className="rounded-2xl bg-surface p-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">
-                      {o.id} · {o.table}
+                      #{o.id.slice(0,8)} · {o.table}
                     </span>
                     <span className="text-[11px] capitalize text-muted-foreground">{o.stage}</span>
                   </div>
@@ -192,7 +180,7 @@ export default function AdminPage() {
           <section className="surface-card p-5">
             <div className="flex items-center justify-between">
               <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
-                <UtensilsCrossed className="size-4 text-primary" /> Top selling dishes
+                <UtensilsCrossed className="size-4 text-primary" /> Menu preview
               </h2>
               <Link
                 href="/admin/stock"
@@ -217,12 +205,9 @@ export default function AdminPage() {
             <h2 className="text-sm font-semibold">Operations</h2>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               {[
-                ["Menu items", `${allItemsCount} active`],
-                ["Categories", "11 active"],
-                ["Coupons", "2 running"],
-                ["Staff on shift", "9"],
-                ["Customers today", "214"],
-                ["Avg. prep time", "16 min"],
+                ["Menu items", String(allItemsCount)],
+                ["Kitchen queue",String(orders.length)],
+                ["Tables",String(tableList.length)],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-2xl bg-surface p-4">
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -262,3 +247,4 @@ function Kpi({ icon, label, value, delta }: { icon: React.ReactNode; label: stri
     </div>
   );
 }
+

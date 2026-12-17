@@ -1,6 +1,7 @@
+import { venue, db } from "@/lib/venue";
 import { supabase } from "@/lib/supabase";
 import type { KitchenStage, PaymentStatus } from "@/lib/menu-data";
-import { createPaymentRecord } from "@/lib/services/payment";
+
 
 export interface KitchenOrderItem {
   name: string;
@@ -43,7 +44,7 @@ export async function fetchKitchenOrders(): Promise<KitchenOrderData[]> {
           selected_options
         )
       `)
-      .order("created_at", { ascending: false });
+      .eq("restaurant_id",await venue()).or("payment_method.eq.counter,payment_status.eq.paid").not("kitchen_stage","in","(served,cancelled)").order("created_at", { ascending: true });
 
     if (error || !data) return [];
 
@@ -61,7 +62,7 @@ export async function fetchKitchenOrders(): Promise<KitchenOrderData[]> {
       const placed = minutesAgo <= 0 ? "Just now" : `${minutesAgo} min ago`;
 
       return {
-        id: `#${o.id.slice(0, 6).toUpperCase()}`,
+        id: o.id,
         table: o.table_number,
         placed,
         stage: o.kitchen_stage as KitchenStage,
@@ -75,38 +76,12 @@ export async function fetchKitchenOrders(): Promise<KitchenOrderData[]> {
 
 const SHORT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/**
- * Resolve a short order code ("#ABCDEF" / "ABCDEF" style) to the full order UUID.
- * Fast path uses the indexed `short_code` column (see migrations/...001_orders_short_code.sql);
- * falls back to a bounded client-side scan so everything keeps working pre-migration.
- */
-export async function resolveShortOrderCode(cleanCode: string): Promise<string | null> {
-  const norm = cleanCode.toLowerCase().trim();
-  if (SHORT_UUID_RE.test(norm)) return norm;
-
-  try {
-    const { data: byCode, error } = await (supabase.from("orders") as any)
-      .select("id")
-      .eq("short_code", norm)
-      .limit(1);
-
-    if (!error && byCode && byCode.length > 0) return (byCode[0] as { id: string }).id;
-  } catch {
-    // column may not exist yet, proceed to fallback scan
-  }
-
-  const { data: recent, error: scanErr } = await (supabase.from("orders") as any)
-    .select("id")
-    .order("created_at", { ascending: false })
-    .limit(500);
-
-  if (scanErr || !recent) return null;
-
-  const match = (recent as { id: string }[]).find((o) => {
-    const rowId = String(o.id).toLowerCase();
-    return rowId === norm || rowId.startsWith(norm) || rowId.slice(0, 6) === norm;
-  });
-  return match ? match.id : null;
+export async function resolveShortOrderCode(cleanCode:string):Promise<string|null>{
+  const norm=cleanCode.trim().toLowerCase();
+  if(SHORT_UUID_RE.test(norm))return norm;
+  if(!/^[a-f0-9]{6,8}$/.test(norm))return null;
+  const {data}=await db.from("orders").select("id").eq("restaurant_id",await venue()).like("short_code",norm+"%").limit(2);
+  return data?.length===1?data[0].id:null;
 }
 
 export interface DetailedOrderItem {
@@ -120,6 +95,7 @@ export interface DetailedOrderItem {
 }
 
 export interface DetailedOrderReceipt {
+  restaurantId:string;
   id: string;
   rawId: string;
   tableNumber: string;
@@ -148,7 +124,7 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
       decoded = orderIdentifier;
     }
 
-    const cleanId = decoded.replace(/^[#%23]+/, "").trim().toLowerCase();
+    const cleanId = decoded.replace(/^#/, "").trim().toLowerCase();
     if (!cleanId) return null;
 
     const resolvedId = await resolveShortOrderCode(cleanId);
@@ -158,6 +134,7 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
       .select(`
         id,
         table_number,
+        restaurant_id,
         subtotal,
         discount,
         tax,
@@ -217,6 +194,7 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
     return {
       id: `#${o.id.slice(0, 6).toUpperCase()}`,
       rawId: o.id,
+      restaurantId:o.restaurant_id,
       tableNumber: o.table_number,
       kitchenStage: o.kitchen_stage as KitchenStage,
       paymentStatus: o.payment_status as PaymentStatus,
@@ -273,7 +251,7 @@ export async function updateOrderStage(orderId: string, stage: KitchenStage): Pr
 
     const { error } = await (supabase.from("orders") as any)
       .update({ kitchen_stage: stage })
-      .eq("id", currentOrder.id);
+      .eq("id",currentOrder.id).eq("kitchen_stage",currentStage).select("id").single();
 
     if (error) {
       return { success: false, error: error.message };
@@ -286,97 +264,9 @@ export async function updateOrderStage(orderId: string, stage: KitchenStage): Pr
   }
 }
 
-export async function createSupabaseOrder(params: {
-  table: string;
-  customerId?: string;
-  subtotal: number;
-  tax: number;
-  discount: number;
-  total: number;
-  paymentMethod: string;
-  couponCode?: string | null;
-  clientOrderToken?: string;
-  razorpayOrderId?: string;
-  razorpayPaymentId?: string;
-  razorpaySignature?: string;
-  items: { itemId: string; name: string; qty: number; unitPrice: number; optionsPrice: number; options: string[] }[];
-}): Promise<{ orderId: string; formattedId: string }> {
-  // Idempotency check using client_order_token
-  const clientToken = params.clientOrderToken || `token_${Math.random().toString(36).slice(2, 12)}`;
-
-  const { data: existingOrder } = await (supabase.from("orders") as any)
-    .select("id")
-    .eq("client_order_token", clientToken)
-    .maybeSingle();
-
-  if (existingOrder) {
-    return {
-      orderId: existingOrder.id,
-      formattedId: `#${existingOrder.id.slice(0, 6).toUpperCase()}`,
-    };
-  }
-
-  // Insert order
-  const { data: order, error: orderErr } = await (supabase.from("orders") as any)
-    .insert({
-      restaurant_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
-      table_number: params.table,
-      customer_id: params.customerId || null,
-      subtotal: params.subtotal,
-      tax: params.tax,
-      discount: params.discount,
-      grand_total: params.total,
-      payment_method: params.paymentMethod,
-      payment_status: params.paymentMethod === "counter" ? "pending" : "paid",
-      kitchen_stage: "received",
-      coupon_code: params.couponCode || null,
-      client_order_token: clientToken,
-    })
-    .select()
-    .single();
-
-  if (orderErr || !order) {
-    throw new Error(orderErr?.message || "Failed to create order in database");
-  }
-
-  // Insert order items snapshot
-  const orderItemsPayload = params.items.map((i) => ({
-    order_id: order.id,
-    menu_item_id: i.itemId,
-    item_title: i.name,
-    unit_price: i.unitPrice,
-    quantity: i.qty,
-    options_price: i.optionsPrice,
-    selected_options: i.options,
-    line_total: (i.unitPrice + i.optionsPrice) * i.qty,
-  }));
-
-  await (supabase.from("order_items") as any).insert(orderItemsPayload);
-
-  // Insert dedicated payment record if online payment
-  if (params.paymentMethod !== "counter" && params.razorpayOrderId) {
-    await createPaymentRecord({
-      orderId: order.id,
-      userId: params.customerId,
-      providerOrderId: params.razorpayOrderId,
-      providerPaymentId: params.razorpayPaymentId,
-      amount: params.total,
-      status: "paid",
-      signatureVerified: true,
-      paymentMethod: params.paymentMethod,
-      providerSignature: params.razorpaySignature,
-      capturedAt: new Date().toISOString(),
-    });
-  }
-
-  return {
-    orderId: order.id,
-    formattedId: `#${order.id.slice(0, 6).toUpperCase()}`,
-  };
-}
-
 export async function fetchCustomerOrders(customerId?: string): Promise<CustomerOrderHistoryItem[]> {
   try {
+    if(!customerId) return [];
     let query = (supabase.from("orders") as any)
       .select(`
         id,
@@ -468,7 +358,7 @@ export async function submitOrderReview(params: {
     }
 
     const { error } = await (supabase.from("reviews") as any).insert({
-      restaurant_id: order.restaurant_id || "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      restaurant_id: order.restaurant_id,
       order_id: order.id,
       customer_id: params.customerId || order.customer_id,
       customer_name: params.customerName,
@@ -520,7 +410,7 @@ export function subscribeToOrder(orderId: string, onStageChange: (stage: Kitchen
         if (!row || !row.kitchen_stage) return;
         // Match by full UUID or by short-id suffix
         const rowId = (row.id || "").toLowerCase();
-        if (rowId === cleanId || rowId.includes(cleanId)) {
+        if (rowId === cleanId || rowId.startsWith(cleanId)) {
           onStageChange(row.kitchen_stage as KitchenStage);
         }
       }
@@ -542,3 +432,4 @@ export function subscribeToKitchenQueue(onUpdate: () => void) {
     supabase.removeChannel(channel);
   };
 }
+

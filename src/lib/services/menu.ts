@@ -1,9 +1,10 @@
+import { venue, db } from "@/lib/venue";
 import { supabase } from "@/lib/supabase";
 import type { Category, MenuItem, MenuItemAddon } from "@/lib/menu-data";
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data, error } = await (supabase.from("categories") as any)
-    .select("*")
+    .select("*").eq("restaurant_id",await venue())
     .order("display_order", { ascending: true });
 
   if (error || !data) {
@@ -27,12 +28,7 @@ export async function fetchItemAddons(itemId: string): Promise<MenuItemAddon[]> 
 
     if (error || !data || data.length === 0) {
       // Fallback: sensible defaults so the menu stays shoppable pre-migration
-      return [
-        { id: "extra-cheese", label: "Extra Cheese", price: 40 },
-        { id: "extra-sauce", label: "Extra Sauce", price: 0 },
-        { id: "less-spicy", label: "Less Spicy", price: 0 },
-        { id: "more-spicy", label: "Extra Spicy", price: 0 },
-      ];
+      return [];
     }
 
     return (data as any[]).map((a) => ({
@@ -41,18 +37,13 @@ export async function fetchItemAddons(itemId: string): Promise<MenuItemAddon[]> 
       price: Number(a.price),
     }));
   } catch {
-    return [
-      { id: "extra-cheese", label: "Extra Cheese", price: 40 },
-      { id: "extra-sauce", label: "Extra Sauce", price: 0 },
-      { id: "less-spicy", label: "Less Spicy", price: 0 },
-      { id: "more-spicy", label: "Extra Spicy", price: 0 },
-    ];
+    return [];
   }
 }
 
 export async function fetchMenuItems(): Promise<MenuItem[]> {
   const { data, error } = await (supabase.from("menu_items") as any)
-    .select("*");
+    .select("*").eq("restaurant_id",await venue());
 
   if (error || !data) {
     console.error("Error fetching menu items from database:", error);
@@ -120,23 +111,8 @@ export async function fetchItemRawAddons(itemId: string): Promise<{ name: string
 }
 
 export async function saveItemAddons(itemId: string, addons: { name: string; price: number }[]): Promise<void> {
-  try {
-    await (supabase.from("menu_item_addons") as any).delete().eq("menu_item_id", itemId);
-    if (addons && addons.length > 0) {
-      const rows = addons
-        .filter((a) => a.name.trim().length > 0)
-        .map((a) => ({
-          menu_item_id: itemId,
-          name: a.name.trim(),
-          price: Math.max(0, Number(a.price) || 0),
-        }));
-      if (rows.length > 0) {
-        await (supabase.from("menu_item_addons") as any).insert(rows);
-      }
-    }
-  } catch (err) {
-    console.error("Error saving item addons:", err);
-  }
+  const {error}=await db.rpc("tt_addons",{item:itemId,options:addons.filter(a=>a.name.trim()).map(a=>({name:a.name.trim(),price:a.price}))});
+  if(error) throw Error(error.message);
 }
 
 export async function createMenuItem(input: MenuItemInput): Promise<{ success: boolean; data?: MenuItem; error?: string }> {
@@ -150,7 +126,7 @@ export async function createMenuItem(input: MenuItemInput): Promise<{ success: b
 
     const row = {
       id: generatedId,
-      restaurant_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      restaurant_id: await venue(),
       name: input.name.trim(),
       description: input.description.trim(),
       price: input.price,
@@ -227,7 +203,7 @@ export async function updateMenuItem(
 
     const { error } = await (supabase.from("menu_items") as any)
       .update(payload)
-      .eq("id", id);
+      .eq("id", id).eq("restaurant_id",await venue()).select("id").single();
 
     if (error) throw error;
 
@@ -249,7 +225,7 @@ export async function toggleMenuItemStock(
   try {
     const { error } = await (supabase.from("menu_items") as any)
       .update({ is_available: isAvailable })
-      .eq("id", id);
+      .eq("id", id).eq("restaurant_id",await venue()).select("id").single();
 
     if (error) throw error;
     return { success: true };
@@ -263,7 +239,7 @@ export async function deleteMenuItem(id: string): Promise<{ success: boolean; er
   try {
     const { error } = await (supabase.from("menu_items") as any)
       .delete()
-      .eq("id", id);
+      .eq("id", id).eq("restaurant_id",await venue()).select("id").single();
 
     if (error) throw error;
     return { success: true };
@@ -272,3 +248,4 @@ export async function deleteMenuItem(id: string): Promise<{ success: boolean; er
     return { success: false, error: msg };
   }
 }
+

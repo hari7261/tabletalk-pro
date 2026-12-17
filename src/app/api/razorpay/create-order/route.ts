@@ -1,62 +1,52 @@
-import { NextResponse } from "next/server";
-
-export async function POST(request: Request) {
+import { orderContext } from "../server";
+export async function POST(req: Request) {
   try {
-    const body = await request.json();
-    const { amount, currency = "INR" } = body;
-
-    if (!amount || amount <= 0) {
-      return NextResponse.json({ error: "Invalid order amount" }, { status: 400 });
+    const { db, o, headers, keyId } = await orderContext(req);
+    const { data: access } = await db
+      .from("tt_access")
+      .select("online,expires_at,restaurants(is_active)")
+      .eq("restaurant_id", o.restaurant_id)
+      .single();
+    if (
+      !access?.online ||
+      !(access.restaurants as any)?.is_active ||
+      (access.expires_at && Date.parse(access.expires_at) <= Date.now())
+    )
+      throw Error();
+    const lookup = () => db.from("payments").select("provider_order_id").eq("order_id", o.id).single();
+    let { data } = await lookup();
+    const amount = Math.round(Number(o.grand_total) * 100);
+    if (!data) {
+      const res = await fetch("https://api.razorpay.com/v1/orders", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ amount, currency: "INR", receipt: o.id }),
+      });
+      if (!res.ok) throw Error();
+      const intent = await res.json();
+      if (!intent.id || intent.amount !== amount || intent.currency !== "INR") throw Error();
+      const { error } = await db
+        .from("payments")
+        .insert({
+          order_id: o.id,
+          restaurant_id: o.restaurant_id,
+          user_id: o.customer_id,
+          amount,
+          currency: "INR",
+          provider: "razorpay",
+          provider_order_id: intent.id,
+          status: "created",
+          metadata: { checkout: "v2" },
+        });
+      if (error && error.code !== "23505") throw Error();
+      data = (await lookup()).data;
     }
-
-    const rawKeyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-    const rawKeySecret = process.env.RAZORPAY_KEY_SECRET;
-
-    if (!rawKeyId || !rawKeySecret) {
-      return NextResponse.json({ error: "Razorpay credentials are not configured" }, { status: 500 });
-    }
-
-    const keyId = rawKeyId.trim().replace(/^["']|["']$/g, "");
-    const keySecret = rawKeySecret.trim().replace(/^["']|["']$/g, "");
-
-    // Basic Authentication with key_id:key_secret
-    const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
-
-    // Razorpay expects amount in the smallest currency unit (paise for INR)
-    // e.g. 100 INR = 10000 paise
-    const amountInSubunits = Math.round(amount * 100);
-
-    const response = await fetch("https://api.razorpay.com/v1/orders", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": authHeader,
-      },
-      body: JSON.stringify({
-        amount: amountInSubunits,
-        currency,
-        receipt: `receipt_${Math.random().toString(36).substring(2, 12)}`,
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      return NextResponse.json(
-        { error: `Razorpay order creation failed: ${errText}` },
-        { status: response.status }
-      );
-    }
-
-    const orderData = await response.json();
-
-    return NextResponse.json({
-      success: true,
-      razorpayOrderId: orderData.id,
-      amount,
-      currency,
-    });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Razorpay order creation error";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (!data) throw Error();
+    return Response.json({ keyId, amount, razorpayOrderId: data.provider_order_id });
+  } catch {
+    return Response.json(
+      { error: "Unable to start payment. Check your order before retrying." },
+      { status: 409 },
+    );
   }
 }

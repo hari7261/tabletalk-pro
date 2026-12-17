@@ -1,0 +1,100 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+const run = async (s) => {
+  try {
+    return await db.exec(s);
+  } catch (e) {
+    console.error(
+      e.message,
+      e.detail,
+      e.where,
+      s.slice(Math.max(0, e.position - 100), Number(e.position) + 80),
+    );
+    process.exit(1);
+  }
+};
+const admin = crypto.randomUUID(),
+  customer = crypto.randomUUID(),
+  other = crypto.randomUUID();
+await run(`create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz default now(),deleted_at timestamptz);
+create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+grant usage on schema auth to authenticated,anon;
+insert into auth.users(id,email) values ('${admin}','admin@example.test'),('${customer}','customer@example.test'),('${other}','other@example.test');
+create publication supabase_realtime;`);
+for (const file of readdirSync("supabase/migrations")
+  .filter((x) => x.endsWith(".sql"))
+  .sort()) {
+  if (process.env.LEGACY && file.includes("short_code")) continue;
+  console.log(file);
+  await run("begin;\n" + readFileSync("supabase/migrations/" + file, "utf8") + "\ncommit;");
+}
+const one = async (s) => (await run(s)).at(-1).rows[0];
+const login = (id) => run(`reset role; set role authenticated;set request.jwt.claim.sub='${id}'`);
+const denied = async (s) => assert.rejects(db.exec(s));
+const r = (await one("select id from restaurants limit 1")).id;
+await run(`insert into tt_private.operators values ('${admin}');set role anon`);
+await denied("select * from orders");
+await denied("select * from payments");
+await login(admin);
+await run(`select tt_platform('plan','{"name":"Test","price":10,"orders":5,"tables":2}');
+select tt_platform('create','{"name":"Test cafe","slug":"test-cafe","plan":"Test","email":"other@example.test","days":10,"tables":2,"trial":true}')`);
+const r2 = (await one("select id from restaurants where slug='test-cafe'")).id;
+await login(other);
+await denied("select tt_platform('list')");
+assert.equal((await one(`select tt_permissions('${r2}')->'admin' as ok`)).ok, true);
+assert.equal((await one(`select tt_permissions('${r}')->'admin' as ok`)).ok, false);
+await login(customer);
+await run(
+  `insert into customer_profiles(id,name,email) values('${customer}','test','customer@example.test')`,
+);
+const seat = (await one(`select table_number from tt_tables('${r}') limit 1`)).table_number;
+const item = await one(`select id,price from menu_items where restaurant_id='${r}' and is_available limit 1`);
+const price = +item.price + Math.round(+item.price * 0.05);
+const token = crypto.randomUUID();
+const checkout = (qty = 1, total = price, t = token, venue = r, method = "counter") =>
+  `select tt_checkout('${venue}','${seat}','[{"itemId":"${item.id}","qty":${qty},"options":[]}]',null,'${method}','${t}',${total}) as o`;
+await denied(checkout(0));
+await denied(checkout(1.5));
+await denied(checkout(1, 1));
+await denied(checkout(1, price, token, r2));
+const order = (await one(checkout())).o.id;
+assert.equal((await one(checkout())).o.id, order);
+assert.equal((await one("select count(*)::int as n from order_items")).n, 1);
+await denied("update orders set payment_status='paid'");
+await login(other);
+assert.equal((await one("select count(*)::int as n from orders")).n, 0);
+await login(admin);
+await run(`select tt_platform('toggle','{"id":"${r2}","active":false}')`);
+assert.equal((await one(`select count(*)::int as n from tt_tables('${r2}')`)).n, 0);
+await run(`select tt_platform('toggle','{"id":"${r2}","active":true}');
+select tt_platform('renew','{"id":"${r2}","days":30,"plan":"Test"}')`);
+await run(`select tt_platform('owner','{"id":"${r2}","email":"customer@example.test"}')`);
+await login(other);
+assert.equal((await one(`select tt_permissions('${r2}')->'admin' as ok`)).ok, false);
+await login(customer);
+assert.equal((await one(`select tt_permissions('${r2}')->'admin' as ok`)).ok, true);
+await denied(`select tt_metrics('${r}')`);
+const online = (await one(checkout(1, price, crypto.randomUUID(), r, "upi"))).o.id;
+await denied(`select tt_capture('test','pay1',${price * 100},null)`);
+await run(
+  `reset role;insert into payments(restaurant_id,order_id,provider_order_id,amount,status) values('${r}','${online}','test',${price * 100},'created');set role service_role`,
+);
+await denied("select tt_capture('test','pay1',1,null)");
+await run(
+  `select tt_capture('test','pay1',${price * 100},'evt'); select tt_capture('test','pay1',${price * 100},'evt')`,
+);
+await login(admin);
+assert.equal((await one(`select tt_metrics('${r}') as m`)).m[6].revenue, price);
+await run(`update orders set kitchen_stage='preparing' where id='${order}'`);
+await denied(`update orders set kitchen_stage='served' where id='${order}'`);
+await run(
+  `reset role;create function reject_item() returns trigger language plpgsql as $$begin raise exception 'test interruption';end$$;create trigger reject before insert on order_items for each row execute function reject_item()`,
+);
+await login(customer);
+await denied(checkout(1, price, crypto.randomUUID()));
+assert.equal((await one("select count(*)::int as n from orders")).n, 2);
+console.log("PASS");
+await db.close();

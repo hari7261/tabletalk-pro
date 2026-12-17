@@ -173,9 +173,7 @@ export default function OrderDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => {
-    fetchRestaurantInfo().then((info) => setRestaurant(info));
-  }, []);
+
 
   useEffect(() => {
     if (!rawParamId) {
@@ -190,6 +188,7 @@ export default function OrderDetailPage() {
       if (!isMounted) return;
       if (receipt) {
         setOrder(receipt);
+        fetchRestaurantInfo(receipt.restaurantId).then(info=>{if(isMounted)setRestaurant(info)});
         setSubmitted(receipt.hasReviewed);
       } else {
         setOrder(null);
@@ -376,7 +375,7 @@ export default function OrderDetailPage() {
     <CustomerShell>
       <section id="thermal-bill" hidden>
         <header>
-          <strong>{restaurant?.name || "Saffron & Co."}</strong>
+          <strong>{restaurant?.name || "TableTalk"}</strong>
           {restaurant?.address && <div>{restaurant.address}</div>}
           <b>DINE-IN RECEIPT</b>
         </header>
@@ -404,7 +403,7 @@ export default function OrderDetailPage() {
         <footer>
           <div>Subtotal <span>{inr(order.subtotal)}</span></div>
           {order.discount > 0 && <div>Discount <span>-{inr(order.discount)}</span></div>}
-          <div>Taxes &amp; GST (5%) <span>{inr(order.tax)}</span></div>
+          <div>Taxes &amp; GST <span>{inr(order.tax)}</span></div>
           <div><b>TOTAL</b> <b>{inr(order.grandTotal)}</b></div>
           <p>Thank you for dining with us!</p>
         </footer>
@@ -501,14 +500,14 @@ export default function OrderDetailPage() {
               style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', Georgia, serif" }}
               className="text-2xl sm:text-4xl font-bold tracking-tight text-[#1E1915] flex items-center justify-center gap-1.5"
             >
-              <span>{restaurant?.name || "Saffron & Co."}</span>
+              <span>{restaurant?.name || "TableTalk"}</span>
               <span className="size-1.5 sm:size-2 rounded-full bg-[#B8860B] inline-block mb-1" />
             </h2>
             <p className="mt-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-[#4A3F33]">
-              {restaurant?.tagline || "MODERN INDIAN KITCHEN & CAFÉ"}
+              {restaurant?.tagline || ""}
             </p>
             <p className="mt-0.5 text-[11px] sm:text-xs text-[#6F6050] font-normal">
-              {restaurant?.address || "12 Church Street, Bengaluru"}
+              {restaurant?.address || ""}
             </p>
           </div>
 
@@ -675,7 +674,7 @@ export default function OrderDetailPage() {
             )}
 
             <div className="flex justify-between items-center text-[#4A3F33]">
-              <span className="font-medium text-[11px] sm:text-xs">Taxes & GST (5%)</span>
+              <span className="font-medium text-[11px] sm:text-xs">Taxes & GST</span>
               <span className="font-bold text-[#1A1613] text-xs sm:text-sm">{inr(order.tax)}</span>
             </div>
           </div>
@@ -852,3 +851,4 @@ export default function OrderDetailPage() {
     </CustomerShell>
   );
 }
+

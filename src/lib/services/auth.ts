@@ -37,7 +37,7 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
           name: user.user_metadata?.name || user.email?.split("@")[0] || "Dine-in Guest",
           email: user.email || "",
           phone: user.user_metadata?.phone || null,
-          loyalty_points: 100,
+
         };
 
         const { data: newProfile, error: insertError } = await (supabase.from("customer_profiles") as any)
@@ -52,7 +52,7 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
             email: newProfile.email,
             phone: newProfile.phone || undefined,
             avatar_url: newProfile.avatar_url || undefined,
-            loyalty_points: newProfile.loyalty_points || 100,
+            loyalty_points: newProfile.loyalty_points ?? 0,
           };
         }
       }
@@ -61,7 +61,7 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
         id: user.id,
         name: user.user_metadata?.name || user.email?.split("@")[0] || "Dine-in Guest",
         email: user.email || "",
-        loyalty_points: 100,
+        loyalty_points: 0,
       };
     }
 
@@ -71,7 +71,7 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
       email: data.email,
       phone: data.phone || undefined,
       avatar_url: data.avatar_url || undefined,
-      loyalty_points: data.loyalty_points || 100,
+      loyalty_points: data.loyalty_points ?? 0,
     };
   } catch {
     return null;
@@ -114,7 +114,7 @@ export async function verifyCustomerOtp(email: string, token: string): Promise<{
         name: data.user.user_metadata?.name || data.user.email?.split("@")[0] || "Dine-in Guest",
         email: data.user.email || email,
         phone: data.user.user_metadata?.phone || null,
-        loyalty_points: 100,
+
       });
     }
 
@@ -158,3 +158,4 @@ export async function signInCustomer(email: string, password?: string): Promise<
 export async function signOutCustomer(): Promise<void> {
   await supabase.auth.signOut();
 }
+

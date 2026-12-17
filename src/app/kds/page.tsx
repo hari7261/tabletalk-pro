@@ -106,7 +106,7 @@ export default function KdsPage() {
           <article key={o.id} className="surface-card flex flex-col p-5 animate-[var(--animate-fade-up)]">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold">{o.id}</h2>
+                <h2 className="text-2xl font-bold">#{o.id.slice(0,8).toUpperCase()}</h2>
                 <p className="text-sm text-muted-foreground">Table {o.table}</p>
               </div>
               <span className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${stageStyles[o.stage]}`}>
@@ -148,3 +148,4 @@ export default function KdsPage() {
     </main>
   );
 }
+
