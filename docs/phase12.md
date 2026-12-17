@@ -12,7 +12,9 @@ Use the 20261217000100 migration once, in a transaction. The historical initiali
 
 ## First operator
 
-A database administrator must bind the explicitly approved verified Auth UUID. Never use customer profile data or a first-user rule. Execute in a privileged SQL session with a bound parameter.
+A database administrator can reserve access for one address with a private, single-use invitation. Insert the approved lowercase email and restaurant UUID into tt_private.first_owner from a privileged session. The invitation expires after seven days. The verified owner signs in with email OTP at /platform. The first successful claim grants platform and location access and removes the invitation. To revoke an unused invitation delete its row. Keep email addresses out of version control.
+
+Alternatively, a database administrator may bind the explicitly approved verified Auth UUID. Never use customer profile data or a first-user rule. Execute in a privileged SQL session with a bound parameter.
 
     insert into tt_private.operators(user_id)
     select id from auth.users where id=$1 and email_confirmed_at is not null and deleted_at is null

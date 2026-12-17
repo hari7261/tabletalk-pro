@@ -127,11 +127,40 @@ language sql stable security definer set search_path='' as $$
  select t.table_number from public.tables t where t.restaurant_id=r and t.is_active and tt_private.enabled(r)
  and (qr is null or t.token=qr) order by 1
 $$;
-create function public.tt_permissions(r uuid) returns jsonb language sql stable security definer set search_path='' as $$
- select jsonb_build_object('platform',tt_private.operator(),'admin',tt_private.staff(r),
+-- Bootstrap only from a database-owner-issued invitation and verified email OTP.
+create table tt_private.first_owner(
+ singleton boolean primary key default true check(singleton),
+ email text not null, restaurant_id uuid not null references public.restaurants,
+ expires_at timestamptz not null default (now()+interval '7 days')
+);
+revoke all on tt_private.first_owner from public,anon,authenticated;
+create function public.tt_permissions(r uuid) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ u uuid:=auth.uid(); target uuid; claims jsonb:=auth.jwt();
+begin
+ if u is not null and claims->'amr' @> '[{"method":"otp"}]'::jsonb
+    and not exists(select from tt_private.operators) then
+   delete from tt_private.first_owner i using auth.users a
+   where a.id=u and a.email_confirmed_at is not null and a.deleted_at is null
+     and lower(a.email)=i.email and lower(claims->>'email')=i.email
+     and i.expires_at>now()
+     and exists(select from public.tt_access v where v.restaurant_id=i.restaurant_id and v.owner_id is null)
+   returning i.restaurant_id into target;
+   if found then
+     insert into tt_private.operators(user_id) values(u);
+     update public.tt_access set owner_id=u where restaurant_id=target and owner_id is null;
+     if not found then raise exception 'Owner already assigned'; end if;
+     insert into public.restaurant_users(restaurant_id,user_id,role,tt_verified)
+     values(target,u,'restaurant_admin',true)
+     on conflict(restaurant_id,user_id) do update set role='restaurant_admin',tt_verified=true;
+     insert into public.tt_audit(actor,action,entity,venue,record_id)
+     values(u,'CLAIM','first_owner',target,u::text);
+   end if;
+ end if;
+ return jsonb_build_object('platform',tt_private.operator(),'admin',tt_private.staff(r),
  'kitchen',tt_private.staff(r,true) and tt_private.enabled(r,'kitchen'),'feedback',tt_private.staff(r) and tt_private.enabled(r,'feedback'),
- 'venues',(select jsonb_agg(jsonb_build_object('id',id,'name',name)) from public.restaurants where tt_private.staff(id,true)))
-$$;
+ 'venues',(select jsonb_agg(jsonb_build_object('id',id,'name',name)) from public.restaurants where tt_private.staff(id,true)));
+end $$;
 create function public.tt_platform(op text, payload jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
