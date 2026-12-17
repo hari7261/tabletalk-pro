@@ -11,6 +11,13 @@ export default function AppProviders({
   const path = usePathname();
   if (path === "/platform" || path.startsWith("/platform/"))
     return <>{children}</>;
+  if (/^\/(admin|kds)(\/|$)/.test(path))
+    return (
+      <AuthProvider>
+        {children}
+        <Toaster position="top-center" richColors />
+      </AuthProvider>
+    );
   return (
     <AuthProvider>
       <CartProvider>

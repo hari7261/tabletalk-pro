@@ -1,11 +1,12 @@
 "use client";
+import {StaffMenu,useStaff} from "@/components/Access";
 
 import Link from "next/link";
 import { ArrowLeft, Clock, Flame, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { fetchRestaurantInfo } from "@/lib/services/restaurant";
+
 import { type KitchenStage } from "@/lib/menu-data";
 import { fetchKitchenOrders, subscribeToKitchenQueue, updateOrderStage, type KitchenOrderData } from "@/lib/services/orders";
 
@@ -26,13 +27,12 @@ const stageStyles: Record<KitchenStage, string> = {
 };
 
 export default function KdsPage() {
+  const staff=useStaff();
   const [orders, setOrders] = useState<KitchenOrderData[]>([]);
-  const [restaurantName, setRestaurantName] = useState("Restaurant");
   const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
   const pendingRef = useRef<Set<string>>(new Set());
 
   const loadOrders = useCallback(() => {
-    fetchRestaurantInfo().then((info) => setRestaurantName(info.name));
     fetchKitchenOrders().then((data) => setOrders(data));
   }, []);
 
@@ -84,15 +84,15 @@ export default function KdsPage() {
     <main className="min-h-screen bg-surface px-4 py-6 lg:px-8">
       <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Link href="/admin" aria-label="Back to dashboard" className="press grid size-10 place-items-center rounded-full bg-card">
+          {staff.admin && (<Link href="/admin" aria-label="Back to dashboard" className="press grid size-10 place-items-center rounded-full bg-card">
             <ArrowLeft className="size-5" />
-          </Link>
+          </Link>)}
           <div>
             <h1 className="text-2xl font-bold">Kitchen Display</h1>
-            <p className="text-sm text-muted-foreground">Live tickets · {restaurantName}</p>
+            <p className="text-sm text-muted-foreground">{staff.name}</p>
           </div>
         </div>
-        <div className="flex gap-2 text-sm">
+        <StaffMenu/><div className="flex flex-wrap gap-2 text-sm">
           {(["received", "preparing", "ready", "served"] as KitchenStage[]).map((s) => (
             <span key={s} className={`rounded-full px-3 py-1.5 font-semibold capitalize ${stageStyles[s]}`}>
               {orders.filter((o) => o.stage === s).length} {s}
@@ -148,4 +148,5 @@ export default function KdsPage() {
     </main>
   );
 }
+
 

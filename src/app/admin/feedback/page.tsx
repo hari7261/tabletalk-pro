@@ -1,4 +1,5 @@
 "use client";
+import {StaffMenu,useStaff} from "@/components/Access";
 
 import Link from "next/link";
 import {
@@ -38,6 +39,7 @@ type StarFilter = "all" | "5" | "4" | "3" | "low";
 type SortOption = "newest" | "highest" | "lowest";
 
 export default function AdminFeedbackPage() {
+  const staff=useStaff();
   const [feedbacks, setFeedbacks] = useState<AdminFeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -241,13 +243,13 @@ export default function AdminFeedbackPage() {
         {/* Top Header */}
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-6">
           <div className="flex items-center gap-3">
-            <Link
+            {staff.admin && (<Link
               href="/admin"
               className="press grid size-10 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
               title="Back to Admin Dashboard"
             >
               <ArrowLeft className="size-5" />
-            </Link>
+            </Link>)}
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -265,6 +267,7 @@ export default function AdminFeedbackPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <StaffMenu/>
             <button
               onClick={() => loadFeedbacks(true)}
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
@@ -291,12 +294,12 @@ export default function AdminFeedbackPage() {
             >
               <Package className="size-4" /> Stock
             </Link>
-            <Link
+            {staff.kitchen && (<Link
               href="/kds"
               className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-xs sm:text-sm font-semibold text-background hover:opacity-90 transition-opacity"
             >
               <ChefHat className="size-4" /> Kitchen
-            </Link>
+            </Link>)}
           </div>
         </header>
 
@@ -639,12 +642,12 @@ export default function AdminFeedbackPage() {
                 >
                   <Sparkles className="size-4" /> Open Track Page to Test
                 </Link>
-                <Link
+                {staff.kitchen && (<Link
                   href="/kds"
                   className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-5 py-2.5 text-xs font-semibold hover:border-primary/50"
                 >
                   <ChefHat className="size-4" /> Go to Kitchen (KDS)
-                </Link>
+                </Link>)}
               </div>
             )}
           </div>
@@ -885,3 +888,4 @@ function ReviewCard({
     </article>
   );
 }
+

@@ -1,10 +1,95 @@
 "use client";
 import StaffInbox from "./StaffInbox";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-store";
 import { AuthModal } from "@/components/auth/AuthModal";
-import { db, venue, selectVenue } from "@/lib/venue";
+import { db } from "@/lib/venue";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import { Menu, LogOut } from "lucide-react";
+type Branch = { id: string; name: string };
+type AccessState = {
+  uid: string;
+  r: string;
+  venues: Branch[];
+  admin: boolean;
+  kitchen: boolean;
+  feedback: boolean;
+  unavailable?: boolean;
+};
+const Staff = createContext<AccessState | null>(null);
+export function useStaff() {
+  const staff = useContext(Staff);
+  if (!staff) throw Error("Staff access required");
+  return { ...staff, name: staff.venues.find((v) => v.id === staff.r)?.name };
+}
+function Branches({ access }: { access: AccessState }) {
+  if (!access.venues.length || (access.venues.length === 1 && access.r))
+    return null;
+  return (
+    <label className="block text-sm font-semibold">
+      Operating branch
+      <select
+        className="mt-2 block w-full rounded-xl border bg-background p-3"
+        value={access.r}
+        onChange={(e) => {
+          sessionStorage.setItem("tt-staff:" + access.uid, e.target.value);
+          location.reload();
+        }}
+      >
+        <option value="" disabled>
+          Choose a branch
+        </option>
+        {access.venues.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function StaffMenu() {
+  const access = useStaff();
+  const { logout } = useAuth();
+  return (
+    <Sheet>
+      <SheetTrigger
+        className="inline-flex size-10 items-center justify-center rounded-full border bg-card"
+        aria-label="Staff menu"
+      >
+        <Menu size={18} />
+      </SheetTrigger>
+      <SheetContent className="w-full overflow-y-auto bg-background sm:max-w-md">
+        <SheetTitle className="break-words pr-8">{access.name}</SheetTitle>
+        <SheetDescription>Staff account</SheetDescription>
+        <div className="mt-6 grid gap-6">
+          <Branches access={access} />
+          {access.admin && <StaffInbox key={access.r} r={access.r} />}
+          <button
+            className="flex items-center gap-2 border-t py-4 text-sm font-semibold"
+            onClick={logout}
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
 
 export default function Access({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -14,21 +99,58 @@ export default function Access({ children }: { children: ReactNode }) {
     : path.startsWith("/admin/feedback")
       ? "feedback"
       : "admin";
-  const [access, set] = useState<any>();
+  const [access, set] = useState<AccessState>();
   const [open, show] = useState(false);
   useEffect(() => {
     let live = true;
     if (!user) return;
+    const uid = user.id;
+    const key = "tt-staff:" + uid;
+    let timer: ReturnType<typeof setTimeout>;
+    let first = true;
+    let selected = sessionStorage.getItem(key) || "";
     const refresh = async () => {
-      const r = await venue().catch(() => null);
-      const { data } = await db.rpc("tt_permissions", { r });
-      if (live) set({ ...data, r, uid: user.id });
+      try {
+        const permissions = async (r: string) => {
+          const { data, error } = await db.rpc("tt_permissions", {
+            r: r || null,
+          });
+          if (error || !data) throw Error("Access unavailable");
+          return data as AccessState;
+        };
+        let data = await permissions(selected);
+        if (!live) return;
+        const list = data.venues || [];
+        if (!list.some((v) => v.id === selected)) {
+          selected = first && list.length === 1 ? list[0].id : "";
+          if (selected) data = await permissions(selected);
+        }
+        if (!live) return;
+        first = false;
+        const venues = data.venues || [];
+        if (!venues.some((v) => v.id === selected)) selected = "";
+        if (selected) sessionStorage.setItem(key, selected);
+        else sessionStorage.removeItem(key);
+        set({ ...data, venues, r: selected, uid });
+      } catch {
+        if (live)
+          set({
+            uid,
+            r: "",
+            venues: [],
+            admin: false,
+            kitchen: false,
+            feedback: false,
+            unavailable: true,
+          });
+      } finally {
+        if (live) timer = setTimeout(refresh, 30000);
+      }
     };
     refresh();
-    const timer = setInterval(refresh, 30000);
     return () => {
       live = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [user]);
   if (loading || (user && access?.uid !== user.id))
@@ -50,43 +172,30 @@ export default function Access({ children }: { children: ReactNode }) {
         />
       </main>
     );
+  if (access?.r && access[scope])
+    return (
+      <Staff.Provider key={access.uid + access.r} value={access}>
+        {children}
+      </Staff.Provider>
+    );
   return (
-    <>
-      <nav className="flex flex-wrap items-center gap-4 border-b bg-card px-5 py-3 text-sm">
-        <a href="/">TableTalk</a>
-        {access.admin && access.r && <StaffInbox key={access.r} r={access.r} />}
-        {access.admin && <a href="/admin">Restaurant</a>}
-        {access.kitchen && <a href="/kds">Kitchen</a>}
-        <select
-          className="max-w-full rounded-lg border bg-card p-2"
-          aria-label="Operating branch"
-          value={access.r || ""}
-          onChange={(e) => {
-            selectVenue(e.target.value);
-            location.reload();
-          }}
-        >
-          <option value="" disabled>
-            Choose a branch
-          </option>
-          {access.venues?.map((v: any) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-        <button className="ml-auto" onClick={logout}>
-          Sign out
-        </button>
-      </nav>
-      {access[scope] ? (
-        children
-      ) : (
-        <main className="p-8">
-          Access unavailable. Choose an authorized branch or contact the
-          platform administrator.
-        </main>
+    <main className="mx-auto grid max-w-md gap-5 p-8">
+      <h1 className="text-2xl font-bold">
+        {access?.unavailable
+          ? "Could not verify access"
+          : access?.venues.length && !access.r
+            ? "Choose a branch"
+            : "Access unavailable"}
+      </h1>
+      {access && <Branches access={access} />}
+      {access?.r && access.admin && <a href="/admin">Restaurant dashboard</a>}
+      {access?.r && access.kitchen && <a href="/kds">Kitchen display</a>}
+      {access?.unavailable && (
+        <button onClick={() => location.reload()}>Try again</button>
       )}
-    </>
+      <button className="justify-self-start font-semibold" onClick={logout}>
+        Sign out
+      </button>
+    </main>
   );
 }
