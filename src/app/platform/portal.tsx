@@ -17,13 +17,23 @@ import {
   Activity,
   Settings,
   UserRound,
-  Menu,
-  X,
+  Plus,
   RefreshCw,
   LogOut,
   ArrowUpRight,
-  Utensils,
 } from "lucide-react";
+import {
+  Brand,
+  Drawer,
+  Review,
+  Summary,
+  Volume,
+  Breakdown,
+  Entrance,
+  DirectoryHeading,
+  type Decision,
+} from "./elements";
+import { motion, MotionConfig } from "motion/react";
 import { pages, type Section } from "./pages";
 import { request } from "./request";
 const icons = [
@@ -178,12 +188,17 @@ export default function Portal({
   const [data, set] = useState<Data>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
-    [open, show] = useState(false),
+    [decision, decide] = useState<Decision>(),
     [search, filter] = useState(""),
     [ready, payment] = useState<boolean>(),
     [saved, success] = useState(""),
     [status, change] = useState("");
   const [health, report] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => success(""), 3500);
+    return () => clearTimeout(timer);
+  }, [saved]);
   async function run(op: string, payload: object = {}) {
     wait(true);
     fail("");
@@ -270,28 +285,30 @@ export default function Portal({
       }
       if (op === "role") a.rights = fd.getAll("rights");
       if (a.publish) a.publish = new Date(String(a.publish)).toISOString();
-      if (
-        [
-          "owner",
-          "payment",
-          "renew",
-          "assign",
-          "role",
-          "announce",
-          "invoice",
-        ].includes(op) &&
-        !confirm(
-          "Confirm " +
-            op +
+      const actions: Record<string, string> = {
+        owner: "Transfer ownership",
+        payment: "Record payment",
+        renew: "Renew subscription",
+        assign: "Assign platform role",
+        role: "Save permissions",
+        announce: "Schedule announcement",
+        invoice: "Issue invoice",
+      };
+      if (actions[op]) {
+        const target =
+          find(String(a.id || id))?.name ||
+          a.email ||
+          a.name ||
+          (op === "announce" ? "all locations" : "this invoice");
+        return decide({
+          label:
+            actions[op] +
             " for " +
-            (find(String(a.id || id))?.name ||
-              a.email ||
-              a.name ||
-              "this record") +
-            "?",
-        )
-      )
-        return;
+            target +
+            (a.amount ? " · ₹" + a.amount : ""),
+          apply: () => run(op, { ...a, ...extra }),
+        });
+      }
       run(op, { ...a, ...extra });
     };
   const locationField = (parent = false, all = false) => (
@@ -329,7 +346,15 @@ export default function Portal({
       {flags.map((f) => (
         <label key={f} className="check">
           <input type="checkbox" name={f} defaultChecked={x[f]} />
-          {f}
+          {
+            {
+              ordering: "QR ordering",
+              kitchen: "Kitchen display",
+              feedback: "Customer feedback",
+              counter: "Counter payments",
+              online: "Online payments",
+            }[f]
+          }
         </label>
       ))}
       <button>Save access</button>
@@ -356,7 +381,14 @@ export default function Portal({
         .includes(search.toLowerCase()),
   );
   const directory = (items: Venue[]) => (
-    <article>
+    <article className="directory">
+      {!!items.length && (
+        <div className="line labels">
+          <span>Location & plan</span>
+          <span>Orders & expiry</span>
+          <span>Status</span>
+        </div>
+      )}
       {!items.length && <p>No matching locations.</p>}
       {items.map((x) => (
         <a
@@ -407,23 +439,10 @@ export default function Portal({
   const action = (label: string, op: string, args: object) => (
     <button
       className="light"
-      onClick={() => confirm(label + "?") && run(op, args)}
+      onClick={() => decide({ label, apply: () => run(op, args) })}
     >
       {label}
     </button>
-  );
-  const chart = (items: [string, number][]) => (
-    <article>
-      <h2>Order volume</h2>
-      {!items.length && <p>No orders yet.</p>}
-      {items.map(([label, n]) => (
-        <div key={label} className="bar">
-          <span>{label}</span>
-          <progress max={Math.max(1, ...items.map((a) => a[1]))} value={n} />
-          <b>{n}</b>
-        </div>
-      ))}
-    </article>
   );
   const access = (role?: Data["roles"][number]) => (
     <form onSubmit={submit("role")}>
@@ -510,51 +529,55 @@ export default function Portal({
       case "analytics":
         body = (
           <>
-            <div className="metrics">
-              {stats.map(([label, n]) => (
-                <article key={label}>
-                  <small>{label}</small>
-                  <strong>{n}</strong>
-                </article>
-              ))}
-            </div>
+            <Summary
+              stats={stats}
+              payments={
+                can("billing")
+                  ? money(invoices.reduce((n, x) => n + paid(x), 0))
+                  : undefined
+              }
+            />
             <div className="grid2">
-              {chart(
-                s === "analytics"
-                  ? d.months.map((m) => [m.month, m.orders])
-                  : [...vs]
-                      .sort((a, b) => b.usage - a.usage)
-                      .slice(0, 6)
-                      .map((x) => [x.name + " / " + x.slug, x.usage]),
-              )}
-              <article>
-                <h2>Subscription status</h2>
-                {["Active", "Trial", "Expired", "Suspended"].map((k) => (
-                  <div key={k} className="item">
-                    <em data-state={k}>{k}</em>{" "}
-                    <b>{vs.filter((x) => state(x) === k).length}</b>
-                  </div>
-                ))}
-              </article>
+              <Volume
+                monthly={s === "analytics"}
+                items={
+                  s === "analytics"
+                    ? d.months.map((m) => [m.month, m.orders])
+                    : [...vs]
+                        .sort((a, b) => b.usage - a.usage)
+                        .slice(0, 6)
+                        .map((x) => [
+                          vs.some(
+                            (other) =>
+                              other.restaurant_id !== x.restaurant_id &&
+                              other.name === x.name,
+                          )
+                            ? x.name + " · " + x.slug
+                            : x.name,
+                          x.usage,
+                        ])
+                }
+              />
+              <Breakdown
+                counts={["Active", "Trial", "Expired", "Suspended"].map(
+                  (k) => vs.filter((x) => state(x) === k).length,
+                )}
+              />
             </div>
-            {can("billing") && (
-              <article>
-                <h2>Payments recorded</h2>
-                {money(invoices.reduce((n, x) => n + paid(x), 0))}
-              </article>
-            )}
-            <h2>Upcoming renewals</h2>
-            {directory(
-              vs
-                .filter(
-                  (x) => x.active && x.expires_at && state(x) !== "Expired",
-                )
-                .sort(
-                  (a, b) =>
-                    Date.parse(a.expires_at!) - Date.parse(b.expires_at!),
-                )
-                .slice(0, 6),
-            )}
+            <DirectoryHeading>
+              {directory(vs)}
+              {directory(
+                vs
+                  .filter(
+                    (x) => x.active && x.expires_at && state(x) !== "Expired",
+                  )
+                  .sort(
+                    (a, b) =>
+                      Date.parse(a.expires_at!) - Date.parse(b.expires_at!),
+                  )
+                  .slice(0, 6),
+              )}
+            </DirectoryHeading>
           </>
         );
         break;
@@ -845,70 +868,111 @@ export default function Portal({
         );
         break;
     }
+  const navigation = (
+    <>
+      <Brand />
+      <nav>
+        {(
+          [
+            [
+              "Workspace",
+              "overview",
+              "restaurants",
+              "branches",
+              "subscriptions",
+              "plans",
+              "features",
+              "billing",
+              "analytics",
+            ],
+            ["Operations", "support", "announcements", "users", "roles"],
+            ["System", "audit-logs", "system-health", "settings", "profile"],
+          ] as [string, ...Section[]][]
+        ).map(([group, ...keys]) => {
+          const visible = keys.filter((k) => can(pages[k][1]));
+          return visible.length ? (
+            <div key={group}>
+              <small>{group}</small>
+              {visible.map((k) => {
+                const Icon =
+                  icons[(Object.keys(pages) as Section[]).indexOf(k)];
+                return (
+                  <motion.a
+                    whileTap={{ scale: 0.98 }}
+                    key={k}
+                    aria-current={
+                      k === (s === "new" ? "restaurants" : s)
+                        ? "page"
+                        : undefined
+                    }
+                    href={k === "overview" ? "/platform" : "/platform/" + k}
+                  >
+                    <Icon size={17} />
+                    {pages[k][0]}
+                  </motion.a>
+                );
+              })}
+            </div>
+          ) : null;
+        })}
+      </nav>
+      <button className="light" onClick={() => run("logout")}>
+        <LogOut size={16} /> Sign out
+      </button>
+    </>
+  );
   return (
-    <div className="frame">
-      <aside className={open ? "visible" : ""}>
-        <strong>
-          <Utensils /> TableTalk Pro
-        </strong>
-        <small>PLATFORM ADMIN</small>
-        <nav>
-          {(Object.keys(pages) as Section[]).map((k, i) => {
-            const Icon = icons[i];
-            return (
-              k !== "new" &&
-              can(pages[k][1]) && (
-                <a
-                  key={k}
-                  aria-current={
-                    k === (s === "new" ? "restaurants" : s) ? "page" : undefined
-                  }
-                  href={k === "overview" ? "/platform" : "/platform/" + k}
-                >
-                  <Icon size={17} />
-                  {pages[k][0]}
+    <MotionConfig reducedMotion="user">
+      <div className="frame">
+        <aside>{navigation}</aside>
+        <main>
+          <header>
+            <Drawer>{navigation}</Drawer>
+            <span>Super Admin</span>
+            <button
+              className="light"
+              aria-label="Refresh"
+              disabled={busy}
+              onClick={() => run("list")}
+            >
+              <motion.div
+                animate={{ rotate: busy ? 360 : 0 }}
+                transition={{ duration: 0.5 }}
+              >
+                <RefreshCw size={16} />
+              </motion.div>
+            </button>
+            <a className="profile" href="/platform/profile">
+              <UserRound size={17} />
+              {d.role}
+            </a>
+          </header>
+          <div className="title">
+            <h1>{v?.name || pages[s][0]}</h1>
+            {can("locations") &&
+              ["overview", "restaurants", "branches"].includes(s) && (
+                <a className="cta" href="/platform/restaurants/new">
+                  <Plus size={17} /> Add location
                 </a>
-              )
-            );
-          })}
-        </nav>
-        <button className="light" onClick={() => run("logout")}>
-          <LogOut size={16} /> Sign out
-        </button>
-      </aside>
-      <main>
-        <header>
-          <button
-            aria-label="Toggle navigation"
-            className="mobile light"
-            onClick={() => show(!open)}
-          >
-            {open ? <X /> : <Menu />}
-          </button>
-          <span>Platform / {pages[s][0]}</span>
-          <button
-            className="light"
-            aria-label="Refresh"
-            disabled={busy}
-            onClick={() => run("list")}
-          >
-            <RefreshCw size={16} />
-          </button>
-          <a href="/platform/profile">{d.role}</a>
-        </header>
-        <div className="title">
-          <h1>{v?.name || pages[s][0]}</h1>
-          {can("locations") &&
-            ["overview", "restaurants", "branches"].includes(s) && (
-              <a className="cta" href="/platform/restaurants/new">
-                + Add location
-              </a>
-            )}
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {saved && <p role="status">{saved}</p>}
-        <fieldset disabled={busy}>{body}</fieldset>
-      </main>
-    </div>
+              )}
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {saved && (
+            <motion.p
+              role="status"
+              className="receipt-toast"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              {saved}
+            </motion.p>
+          )}
+          <Entrance>
+            <fieldset disabled={busy}>{body}</fieldset>
+          </Entrance>
+          <Review decision={decision} clear={() => decide(undefined)} />
+        </main>
+      </div>
+    </MotionConfig>
   );
 }
