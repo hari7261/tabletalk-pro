@@ -1,14 +1,17 @@
 "use client";
+import {StaffMenu,useStaff} from "@/components/Access";
+import { fetchRestaurantInfo } from "@/lib/services/restaurant";
 
 import Link from "next/link";
 import { ArrowLeft, CalendarCheck, Check, Copy, ExternalLink, LayoutGrid, MessageSquareHeart, Package, QrCode, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { fetchRestaurantInfo } from "@/lib/services/restaurant";
+
 import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
 export default function TablesPage() {
+  const staff=useStaff();
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [restaurantSlug, setRestaurantSlug] = useState<string>("");
@@ -45,13 +48,13 @@ export default function TablesPage() {
         {/* Top Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <Link
+            {staff.admin && (<Link
               href="/admin"
               aria-label="Back to Admin"
               className="press grid size-10 place-items-center rounded-full bg-card border border-border hover:bg-surface transition-colors"
             >
               <ArrowLeft className="size-5" />
-            </Link>
+            </Link>)}
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight">Floor & Tables</h1>
@@ -66,24 +69,25 @@ export default function TablesPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <StaffMenu/>
             <Link
               href="/admin/stock"
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <Package className="size-4 text-primary" /> Stock & Menu
             </Link>
-            <Link
+            {staff.feedback && (<Link
               href="/admin/feedback"
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
-            </Link>
-            <Link
+            </Link>)}
+            {staff.kitchen && (<Link
               href="/kds"
               className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90 transition-opacity"
             >
               Kitchen display
-            </Link>
+            </Link>)}
           </div>
         </div>
 
@@ -190,4 +194,5 @@ export default function TablesPage() {
     </main>
   );
 }
+
 

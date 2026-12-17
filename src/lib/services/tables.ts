@@ -10,6 +10,7 @@ export interface RestaurantTableData {
   status: TableStatus;
   guest?: string;
   todayBookings: number;
+  active?: boolean;
 }
 
 export async function fetchTodayTableBookings(): Promise<Record<string, number>> {
@@ -58,6 +59,7 @@ export async function fetchRestaurantTables(publicOnly=false): Promise<Restauran
   return (data as any[]).map((t) => {
     const num = (t.table_number || "").trim().toUpperCase();
     return {
+      active: t.is_active,
       id: t.id,
       tableNumber: t.table_number,
       token: t.token,
@@ -137,4 +139,5 @@ export function subscribeToTableUpdates(onRefresh: () => void) {
     supabase.removeChannel(channel);
   };
 }
+
 

@@ -1,4 +1,5 @@
 "use client";
+import {StaffMenu,useStaff} from "@/components/Access";
 
 import Link from "next/link";
 import {
@@ -41,6 +42,7 @@ type StockFilter = "all" | "in_stock" | "out_of_stock";
 type DietFilter = "all" | "veg" | "non_veg";
 
 export default function StockManagementPage() {
+  const staff=useStaff();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -313,13 +315,13 @@ export default function StockManagementPage() {
         {/* Top Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <Link
+            {staff.admin && (<Link
               href="/admin"
               aria-label="Back to Admin"
               className="press grid size-10 place-items-center rounded-full bg-card border border-border hover:bg-surface transition-colors"
             >
               <ArrowLeft className="size-5" />
-            </Link>
+            </Link>)}
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight">Stock & Menu Items</h1>
@@ -334,18 +336,19 @@ export default function StockManagementPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <StaffMenu/>
             <Link
               href="/admin/tables"
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <LayoutGrid className="size-4" /> Tables
             </Link>
-            <Link
+            {staff.feedback && (<Link
               href="/admin/feedback"
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
             >
               <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
-            </Link>
+            </Link>)}
             <button
               type="button"
               onClick={openAddModal}
@@ -1048,3 +1051,4 @@ export default function StockManagementPage() {
     </main>
   );
 }
+

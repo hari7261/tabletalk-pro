@@ -28,7 +28,7 @@ export default function StaffInbox({ r }: { r: string }) {
   }, [r]);
   const form = (ticket?: string) => (
     <form
-      className="my-2 flex gap-2"
+      className="my-3 grid gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const f = e.currentTarget;
@@ -46,17 +46,19 @@ export default function StaffInbox({ r }: { r: string }) {
       <input
         required
         maxLength={2000}
-        className="min-w-0 rounded border p-2"
+        className="w-full rounded-xl border bg-card p-3"
         name="message"
         aria-label={ticket ? "Reply" : "New issue"}
         placeholder={ticket ? "Reply" : "Describe an issue"}
       />
-      <button>{ticket ? "Reply" : "Open ticket"}</button>
+      <button className="justify-self-start rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+        {ticket ? "Reply" : "Open ticket"}
+      </button>
     </form>
   );
   return (
-    <details className="max-w-full break-words">
-      <summary className="cursor-pointer">Support & updates</summary>
+    <section className="min-w-0 break-words border-t pt-5">
+      <h2 className="font-semibold">Support & updates</h2>
       {contact}
       {form()}
       {error && <p role="alert">{error}</p>}
@@ -76,6 +78,6 @@ export default function StaffInbox({ r }: { r: string }) {
             {x.kind === "ticket" && form(x.id)}
           </div>
         ))}
-    </details>
+    </section>
   );
 }
