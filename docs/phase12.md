@@ -1,6 +1,6 @@
 # TableTalk operations
 
-Use the 20261217000100 migration once, in a transaction. The historical initializer destroys existing tables and belongs only in a fresh disposable database. Do not run the old seed or anonymous integration scripts against production.
+Apply 20261217000100 and 20261217000200 in order, in a transaction. The historical initializer destroys existing tables and belongs only in a fresh disposable database. Do not run the old seed or anonymous integration scripts against production.
 
 ## Deployment
 
@@ -12,18 +12,17 @@ Use the 20261217000100 migration once, in a transaction. The historical initiali
 
 ## First operator
 
-A database administrator can reserve access for one address with a private, single-use invitation. Insert the approved lowercase email and restaurant UUID into tt_private.first_owner from a privileged session. The invitation expires after seven days. The verified owner signs in with email OTP at /platform. The first successful claim grants platform and location access and removes the invitation. To revoke an unused invitation delete its row. Keep email addresses out of version control.
+Customers and staff use email and password. If email confirmation is enabled, use the confirmation link template. Users without an existing password need a password reset through Supabase. The application no longer calls passwordless sign-in or code verification.
 
-Alternatively, a database administrator may bind the explicitly approved verified Auth UUID. Never use customer profile data or a first-user rule. Execute in a privileged SQL session with a bound parameter.
+To provision an operator, a database administrator reserves an approved lowercase email and restaurant UUID in tt_private.first_owner. Within seven days, verify the account in Supabase Auth and run the following with the approved UUID as a bound parameter in a privileged session.
 
-    insert into tt_private.operators(user_id)
-    select id from auth.users where id=$1 and email_confirmed_at is not null and deleted_at is null
-    on conflict do nothing;
+    select tt_private.assign_reserved_owner($1);
 
-Verify one authorized operator before handing over. Use the owner control in /platform to bind the existing venue. Revoking a platform operator also requires removing their venue membership if they should lose local rights.
+The assignment consumes the invitation. A normal login or registration cannot claim it. Check /platform, /admin and /kds. Revoking a platform operator also requires removing the venue membership if local rights must be revoked.
 
 ## Rehearsal and recovery
 
 Install @electric-sql/pglite@0.6.3 in a temporary checkout with npm install --no-save --package-lock=false. Run node scripts/phase12.mjs and LEGACY=1 node scripts/phase12.mjs. Both run in memory. The latter reproduces installations missing the short-code migration. Run npm run build with test Supabase configuration.
 
 On migration error roll back the transaction. After cutover, disable ordering for affected locations, preserve payment events and new orders, and compare counts and IDs with tt_recovery. Restore a pre-cutover backup separately and reconcile by order ID and provider payment ID before switching traffic. Keep private access policies in force. Never restore the public-write policies or revert the frontend alone to the legacy checkout.
+

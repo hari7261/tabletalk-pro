@@ -1,457 +1,117 @@
 "use client";
 
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  KeyRound,
-  Loader2,
-  Mail,
-  Phone,
-  ShieldCheck,
-  Sparkles,
-  User as UserIcon,
-  X,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-
-import { sendOtp, signUpCustomer, verifyCustomerOtp } from "@/lib/services/auth";
+import { createPortal } from "react-dom";
+import { useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import { ArrowRight, Eye, EyeOff, KeyRound, Loader2, X } from "lucide-react";
+import { signInCustomer, signUpCustomer } from "@/lib/services/auth";
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (user?: any) => void;
+  onSuccess: (user: User) => void;
 }
 
-type AuthStep = "register" | "login" | "otp";
+const field = "mt-1.5 block w-full rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
-export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
-  const [step, setStep] = useState<AuthStep>("login");
-  const [name, setName] = useState("");
+export function AuthModal(props: AuthModalProps) {
+  // Unmount on close so credentials never persist between openings.
+  return props.isOpen && typeof document !== "undefined" ? createPortal(<PasswordForm {...props} />, document.body) : null;
+}
+
+function PasswordForm({ onClose, onSuccess }: AuthModalProps) {
+  const [register, setRegister] = useState(false);
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
-  const [otpCountdown, setOtpCountdown] = useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const emailRef = useRef<HTMLInputElement>(null);
+  function switchMode(next: boolean) {
+    setRegister(next);
+    setVisible(false);
+    setError("");
+    setNotice("");
+  }
 
-  // Auto-focus email field when modal opens
-  useEffect(() => {
-    if (isOpen && step !== "otp") {
-      setTimeout(() => emailRef.current?.focus(), 150);
-    }
-  }, [isOpen, step]);
-
-  // OTP resend countdown timer
-  useEffect(() => {
-    if (otpCountdown <= 0) return;
-    const t = setInterval(() => setOtpCountdown((c) => c - 1), 1000);
-    return () => clearInterval(t);
-  }, [otpCountdown]);
-
-  // Auto-focus first OTP box
-  useEffect(() => {
-    if (step === "otp") {
-      setTimeout(() => otpRefs.current[0]?.focus(), 150);
-    }
-  }, [step]);
-
-  const resetForm = useCallback(() => {
-    setName("");
-    setEmail("");
-    setPhone("");
-    setOtpDigits(["", "", "", "", "", ""]);
-    setOtpCountdown(0);
-    setStep("login");
-  }, []);
-
-  const handleClose = () => {
-    resetForm();
-    onClose();
-  };
-
-  if (!isOpen) return null;
-
-  // ── OTP individual digit handling ──
-  const handleOtpChange = (index: number, value: string) => {
-    if (!/^\d*$/.test(value)) return;
-    const next = [...otpDigits];
-    next[index] = value.slice(-1);
-    setOtpDigits(next);
-
-    if (value && index < 5) {
-      otpRefs.current[index + 1]?.focus();
-    }
-
-    // Auto-submit when all 6 digits filled
-    if (value && index === 5 && next.every((d) => d)) {
-      handleVerifyOtp(undefined, next.join(""));
-    }
-  };
-
-  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent) => {
-    if (e.key === "Backspace" && !otpDigits[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  };
-
-  const handleOtpPaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (!pasted) return;
-    const next = ["", "", "", "", "", ""];
-    for (let i = 0; i < pasted.length; i++) next[i] = pasted[i];
-    setOtpDigits(next);
-    if (pasted.length === 6) {
-      handleVerifyOtp(undefined, pasted);
-    } else {
-      otpRefs.current[pasted.length]?.focus();
-    }
-  };
-
-  // ── Register: collect info → send OTP ──
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      toast.error("Please provide your name and email.");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const input = new FormData(event.currentTarget);
+    const password = String(input.get("password") || "");
+    setError("");
+    setNotice("");
+    if (register && password !== input.get("confirm")) {
+      setError("The passwords don’t match.");
       return;
     }
     setBusy(true);
-    const res = await signUpCustomer({ name, email, phone });
-    setBusy(false);
-
-    if (!res.success) {
-      toast.error("Registration failed", { description: res.error });
-      return;
+    try {
+      const user = register
+        ? await signUpCustomer({
+            name: String(input.get("name") || ""),
+            phone: String(input.get("phone") || ""),
+            email, password,
+          })
+        : await signInCustomer(email, password);
+      if (!user) {
+        switchMode(false);
+        setNotice("Check your inbox for an account confirmation link, then sign in with your password.");
+        return;
+      }
+      onSuccess(user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to connect. Try again.");
+    } finally {
+      setBusy(false);
     }
-
-    toast.success("Code sent!", { description: "Check your email for the 6-digit OTP." });
-    setOtpCountdown(60);
-    setStep("otp");
-  };
-
-  // ── Login: email only → send OTP ──
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) {
-      toast.error("Please enter your email address.");
-      return;
-    }
-    setBusy(true);
-    const res = await sendOtp(email);
-    setBusy(false);
-
-    if (!res.success) {
-      toast.error("Failed to send OTP", { description: res.error });
-      return;
-    }
-
-    toast.success("OTP sent!", { description: "Enter the 6-digit code from your email." });
-    setOtpCountdown(60);
-    setStep("otp");
-  };
-
-  // ── OTP Verify ──
-  const handleVerifyOtp = async (e?: React.FormEvent, code?: string) => {
-    if (e) e.preventDefault();
-    const finalCode = code || otpDigits.join("");
-    if (finalCode.length !== 6) {
-      toast.error("Please enter all 6 digits.");
-      return;
-    }
-    setBusy(true);
-    const res = await verifyCustomerOtp(email, finalCode);
-    setBusy(false);
-
-    if (!res.success) {
-      toast.error("Verification failed", { description: res.error });
-      setOtpDigits(["", "", "", "", "", ""]);
-      otpRefs.current[0]?.focus();
-      return;
-    }
-
-    toast.success("You're in! 🎉");
-    resetForm();
-    onSuccess(res.user);
-  };
-
-  // ── Resend OTP ──
-  const handleResend = async () => {
-    if (otpCountdown > 0) return;
-    setBusy(true);
-    await sendOtp(email);
-    setBusy(false);
-    setOtpCountdown(60);
-    setOtpDigits(["", "", "", "", "", ""]);
-    otpRefs.current[0]?.focus();
-    toast.success("New code sent!", { description: "Check your email inbox." });
-  };
-
-  // ── Shared input class ──
-  const inputWrapCls =
-    "mt-1.5 flex items-center gap-2.5 rounded-2xl border border-border bg-card px-4 py-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20";
+  }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && handleClose()}
-    >
-      <div
-        className="relative w-full max-w-md rounded-t-[2rem] bg-card p-6 pb-8 shadow-2xl sm:rounded-[2rem] animate-[var(--animate-slide-up)]"
-        style={{ animationDuration: "300ms" }}
-      >
-        {/* ── Close button ── */}
-        <button
-          type="button"
-          onClick={handleClose}
-          className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-warm hover:text-foreground"
-        >
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={e => { if (!busy && e.target === e.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="auth-title"
+        className="relative max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-t-[2rem] bg-card p-6 shadow-2xl sm:rounded-[2rem]">
+        <button type="button" aria-label="Close" disabled={busy} onClick={onClose}
+          className="absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-surface">
           <X className="size-4" />
         </button>
-
-        {/* ── Back button (OTP step) ── */}
-        {step === "otp" && (
-          <button
-            type="button"
-            onClick={() => { setStep("login"); setOtpDigits(["", "", "", "", "", ""]); }}
-            className="absolute left-4 top-4 grid size-9 place-items-center rounded-full bg-surface text-muted-foreground transition-colors hover:bg-surface-warm hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-          </button>
-        )}
-
-        {/* ── Header ── */}
-        <div className="text-center pt-2">
-          <div className="mx-auto grid size-14 place-items-center rounded-2xl gradient-warm text-xl text-primary-foreground shadow-warm">
-            {step === "otp" ? <KeyRound className="size-6" /> : <Sparkles className="size-6" />}
-          </div>
-          <h2 className="mt-4 text-xl font-bold tracking-tight">
-            {step === "register" && "Create your account"}
-            {step === "login" && "Welcome back"}
-            {step === "otp" && "Enter verification code"}
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-xs text-[13px] leading-relaxed text-muted-foreground">
-            {step === "otp" ? (
-              <>
-                We sent a 6-digit OTP to{" "}
-                <span className="font-semibold text-foreground">{email}</span>
-              </>
-            ) : step === "register" ? (
-              "Quick signup — we'll send a 6-digit code to verify your email."
-            ) : (
-              "Enter your email and we'll send a 6-digit OTP to sign you in."
-            )}
-          </p>
-        </div>
-
-        {/* ════════════════════════════════════════
-             REGISTER FORM
-            ════════════════════════════════════════ */}
-        {step === "register" && (
-          <form onSubmit={handleRegister} className="mt-6 space-y-3.5">
-            {/* Name */}
+        <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><KeyRound /></div>
+        <h2 id="auth-title" className="mt-3 text-center text-2xl font-bold">{register ? "Create your account" : "Welcome back"}</h2>
+        <p className="mt-1 text-center text-sm text-muted-foreground">
+          {register ? "Use your email and choose a password." : "Sign in with your email and password."}
+        </p>
+        <form key={register ? "register" : "login"} onSubmit={submit} className="mt-5">
+          <fieldset className="space-y-3 text-sm font-medium" disabled={busy}>
+            {register && <label className="block">Full name<input required autoComplete="name" name="name" maxLength={100} className={field} /></label>}
+            <label className="block">Email address
+              <input required name="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} className={field}/>
+            </label>
+            {register && <label className="block">Phone (optional)<input type="tel" name="phone" autoComplete="tel" maxLength={24} className={field}/></label>}
             <div>
-              <label className="text-xs font-semibold text-muted-foreground">Full name</label>
-              <div className={inputWrapCls}>
-                <UserIcon className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  type="text"
-                  required
-                  autoComplete="name"
-                  placeholder="Ananya Rao"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-                />
-              </div>
-            </div>
-
-            {/* Email */}
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Email address</label>
-              <div className={inputWrapCls}>
-                <Mail className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  ref={emailRef}
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="ananya@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-                />
-              </div>
-            </div>
-
-            {/* Phone */}
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">
-                Phone <span className="font-normal text-muted-foreground/60">(optional)</span>
-              </label>
-              <div className={inputWrapCls}>
-                <Phone className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="+91 98860 12345"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-                />
-              </div>
-            </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={busy}
-              className="press mt-2 flex w-full items-center justify-center gap-2 rounded-full gradient-warm py-3.5 text-sm font-semibold text-primary-foreground shadow-warm transition-shadow hover:shadow-lg disabled:opacity-60"
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <>
-                  Send OTP & create account
-                  <ArrowRight className="size-4" />
-                </>
-              )}
-            </button>
-
-            <p className="pt-1 text-center text-xs text-muted-foreground">
-              Already have an account?{" "}
-              <button
-                type="button"
-                onClick={() => setStep("login")}
-                className="font-semibold text-primary hover:underline"
-              >
-                Sign in
-              </button>
-            </p>
-          </form>
-        )}
-
-        {/* ════════════════════════════════════════
-             LOGIN FORM (email only → sends OTP)
-            ════════════════════════════════════════ */}
-        {step === "login" && (
-          <form onSubmit={handleLogin} className="mt-6 space-y-3.5">
-            {/* Email */}
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">Email address</label>
-              <div className={inputWrapCls}>
-                <Mail className="size-4 shrink-0 text-muted-foreground" />
-                <input
-                  ref={emailRef}
-                  type="email"
-                  required
-                  autoComplete="email"
-                  placeholder="ananya@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-                />
-              </div>
-            </div>
-
-            {/* Submit — sends OTP */}
-            <button
-              type="submit"
-              disabled={busy}
-              className="press mt-2 flex w-full items-center justify-center gap-2 rounded-full gradient-warm py-3.5 text-sm font-semibold text-primary-foreground shadow-warm transition-shadow hover:shadow-lg disabled:opacity-60"
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <>
-                  Send OTP
-                  <ArrowRight className="size-4" />
-                </>
-              )}
-            </button>
-
-            <p className="pt-1 text-center text-xs text-muted-foreground">
-              New here?{" "}
-              <button
-                type="button"
-                onClick={() => setStep("register")}
-                className="font-semibold text-primary hover:underline"
-              >
-                Create account
-              </button>
-            </p>
-          </form>
-        )}
-
-        {/* ════════════════════════════════════════
-             OTP VERIFICATION (6-digit boxes)
-            ════════════════════════════════════════ */}
-        {step === "otp" && (
-          <form onSubmit={(e) => handleVerifyOtp(e)} className="mt-6">
-            {/* 6 individual digit boxes */}
-            <div className="flex justify-center gap-2.5">
-              {otpDigits.map((digit, i) => (
-                <input
-                  key={i}
-                  ref={(el) => { otpRefs.current[i] = el; }}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleOtpChange(i, e.target.value)}
-                  onKeyDown={(e) => handleOtpKeyDown(i, e)}
-                  onPaste={i === 0 ? handleOtpPaste : undefined}
-                  className={`size-12 rounded-xl border-2 bg-surface text-center text-lg font-bold outline-none transition-all
-                    ${digit ? "border-primary text-foreground" : "border-border text-muted-foreground"}
-                    focus:border-primary focus:ring-2 focus:ring-primary/20`}
-                />
-              ))}
-            </div>
-
-            {/* Resend */}
-            <div className="mt-5 text-center">
-              {otpCountdown > 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Resend code in <span className="font-semibold text-foreground">{otpCountdown}s</span>
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={busy}
-                  className="text-xs font-semibold text-primary hover:underline disabled:opacity-50"
-                >
-                  Didn't receive a code? Resend
+              <label htmlFor="account-password">Password</label>
+              <div className="relative">
+                <input id="account-password" required name="password" type={visible?"text":"password"}
+                  autoComplete={register?"new-password":"current-password"} minLength={register?8:undefined}
+                  placeholder={register?"At least 8 characters":undefined} className={field+" pr-12"}/>
+                <button type="button" className="absolute inset-y-0 right-0 px-4" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(!visible)}>
+                  {visible?<EyeOff size={18}/>:<Eye size={18}/>}
                 </button>
-              )}
+              </div>
             </div>
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={busy || otpDigits.join("").length !== 6}
-              className="press mt-5 flex w-full items-center justify-center gap-2 rounded-full gradient-warm py-3.5 text-sm font-semibold text-primary-foreground shadow-warm transition-shadow hover:shadow-lg disabled:opacity-60"
-            >
-              {busy ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <>
-                  Verify & continue
-                  <CheckCircle2 className="size-4" />
-                </>
-              )}
+            {register && <label className="block">Confirm password<input required name="confirm" type="password" autoComplete="new-password" className={field}/></label>}
+            {error && <p role="alert" className="text-destructive">{error}</p>}
+            {notice && <p role="status">{notice}</p>}
+            <button type="submit" className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-3 font-bold text-primary-foreground disabled:opacity-60">
+              {busy?<Loader2 className="animate-spin"/>:<>{register?"Create account":"Sign in"}<ArrowRight size={17}/></>}
             </button>
-
-            {/* Security note */}
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
-              <ShieldCheck className="size-3.5" /> Secure OTP verification · Never shared
+            <p className="text-center text-muted-foreground">
+              {register?"Already have an account? ":"New to TableTalk? "}
+              <button className="font-semibold text-primary" type="button" onClick={()=>switchMode(!register)}>{register?"Sign in":"Register"}</button>
             </p>
-          </form>
-        )}
-      </div>
+          </fieldset>
+        </form>
+      </section>
     </div>
   );
 }
