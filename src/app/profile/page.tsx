@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthModal } from "@/components/auth/AuthModal";
 import Link from "next/link";
 import { CreditCard, Gift, Heart, LogOut, MapPin, Receipt, Settings, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,7 +14,8 @@ import { fetchCustomerOrders, type CustomerOrderHistoryItem } from "@/lib/servic
 import { fetchMenuItems } from "@/lib/services/menu";
 
 export default function ProfilePage() {
-  const { user, profile, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const { user, profile, logout, loading } = useAuth();
   const { favorites } = useCart();
 
   const [allMenu, setAllMenu] = useState<MenuItem[]>([]);
@@ -28,6 +30,17 @@ export default function ProfilePage() {
   const initials = profile?.name
     ? profile.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
     : "G";
+
+  if (!user) return (
+    <CustomerShell>
+      <main className="mx-auto max-w-md p-8">
+        <h1 className="text-2xl font-bold">Your account</h1>
+        <p className="my-3 text-muted-foreground">Sign in to see your orders and receipts.</p>
+        <button disabled={loading} onClick={()=>setOpen(true)} className="rounded-full bg-primary px-5 py-3 text-primary-foreground">Sign in or register</button>
+        <AuthModal isOpen={open} onClose={()=>setOpen(false)} onSuccess={()=>setOpen(false)} />
+      </main>
+    </CustomerShell>
+  );
 
   return (
     <CustomerShell>

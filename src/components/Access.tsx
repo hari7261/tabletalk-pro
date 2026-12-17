@@ -36,7 +36,7 @@ export default function Access({ children }: { children: ReactNode }) {
   if (!user)
     return (
       <main className="mx-auto max-w-md p-8">
-        <h1 className="text-2xl font-bold">Staff access</h1>
+        <h1 className="text-2xl font-bold">{scope === "platform" ? "Super Admin sign in" : "Staff access"}</h1>
         <button
           className="mt-6 rounded-full bg-primary p-3 text-primary-foreground"
           onClick={() => show(true)}

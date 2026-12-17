@@ -78,81 +78,36 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
   }
 }
 
-export async function signUpCustomer(params: { name: string; email: string; phone?: string }): Promise<{ success: boolean; error?: string }> {
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email: params.email,
-      options: {
-        data: {
-          name: params.name,
-          phone: params.phone || "",
-        },
-      },
-    });
-
-    if (error) return { success: false, error: error.message };
-    return { success: true };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Signup failed";
-    return { success: false, error: msg };
+// Password-only application flow. No passwordless fallback on failed sign-in.
+export async function signUpCustomer(params: {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+}) {
+  const email = params.email.trim().toLowerCase();
+  if (!params.name.trim()) throw Error("Enter your name.");
+  if (params.password.length < 8 || !params.password.trim() || params.password.trim().toLowerCase() === email) {
+    throw Error("Choose at least 8 characters and a password different from your email.");
   }
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password: params.password,
+    options: { data: { name: params.name.trim(), phone: params.phone?.trim() || "" } },
+  });
+  if (error) throw error;
+  return data.session?.user ?? null;
 }
 
-export async function verifyCustomerOtp(email: string, token: string): Promise<{ success: boolean; user?: any; error?: string }> {
-  try {
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: "email",
-    });
-
-    if (error) return { success: false, error: error.message };
-
-    if (data?.user) {
-      await (supabase.from("customer_profiles") as any).upsert({
-        id: data.user.id,
-        name: data.user.user_metadata?.name || data.user.email?.split("@")[0] || "Dine-in Guest",
-        email: data.user.email || email,
-        phone: data.user.user_metadata?.phone || null,
-
-      });
-    }
-
-    return { success: true, user: data?.user };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "OTP verification failed";
-    return { success: false, error: msg };
-  }
-}
-
-/** Send a 6-digit OTP to the user's email (passwordless login). */
-export async function sendOtp(email: string): Promise<{ success: boolean; error?: string }> {
-  try {
-    const { error } = await supabase.auth.signInWithOtp({ email });
-    if (error) return { success: false, error: error.message };
-    return { success: true };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to send OTP";
-    return { success: false, error: msg };
-  }
-}
-
-export async function signInCustomer(email: string, password?: string): Promise<{ success: boolean; requiresOtp?: boolean; error?: string }> {
-  try {
-    if (password) {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return { success: false, error: error.message };
-      return { success: true };
-    }
-
-    // No password → send 6-digit OTP to email
-    const otpRes = await sendOtp(email);
-    if (!otpRes.success) return { success: false, error: otpRes.error };
-    return { success: true, requiresOtp: true };
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Login failed";
-    return { success: false, error: msg };
-  }
+export async function signInCustomer(email: string, password: string) {
+  if (!password) throw Error("Enter your password.");
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+  if (error) throw error;
+  if (!data.session?.user) throw Error("Sign-in failed. Please try again.");
+  return data.session.user;
 }
 
 export async function signOutCustomer(): Promise<void> {
