@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { AuthProvider } from "@/lib/auth-store";
+import { CustomerEntry } from "./CustomerEntry";
 import { CartProvider } from "@/lib/cart-store";
 import { Toaster } from "@/components/ui/sonner";
 export default function AppProviders({
@@ -9,7 +10,12 @@ export default function AppProviders({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  if (path==="/reset-password"||path === "/platform" || path.startsWith("/platform/"))
+  if (
+    path.startsWith("/r/") ||
+    path === "/reset-password" ||
+    path === "/platform" ||
+    path.startsWith("/platform/")
+  )
     return <>{children}</>;
   if (/^\/(admin|kds)(\/|$)/.test(path))
     return (
@@ -20,10 +26,12 @@ export default function AppProviders({
     );
   return (
     <AuthProvider>
-      <CartProvider>
-        {children}
-        <Toaster position="top-center" richColors />
-      </CartProvider>
+      <CustomerEntry>
+        <CartProvider>
+          {children}
+          <Toaster position="top-center" richColors />
+        </CartProvider>
+      </CustomerEntry>
     </AuthProvider>
   );
 }

@@ -1,4 +1,2 @@
-import Gate from "@/app/platform/gate";
-export default function Page() {
-  return <Gate section="roles" />;
-}
+import {redirect} from "next/navigation";
+export default function Page(){redirect("/platform/settings")}

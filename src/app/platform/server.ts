@@ -16,12 +16,23 @@ export async function call(path: string, body: unknown, token?: string) {
   if (!response.ok) throw Error(data.message || "Access unavailable");
   return data;
 }
-export async function dashboard() {
+export async function dashboard(section: string, id?: string) {
   const token = cookies().get(key)?.value;
   if (!token) return null;
   try {
-    return await call("/rest/v1/rpc/tt_console", { op: "list" }, token);
-  } catch {
-    return null;
+    return await call(
+      "/rest/v1/rpc/tt_workspace",
+      { section, location_id: id ?? null },
+      token,
+    );
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      /JWT|Platform access required/i.test(err.message)
+    )
+      return null;
+    if (err instanceof Error && err.message === "Access denied")
+      return { owner: false, rights: [] };
+    throw err;
   }
 }

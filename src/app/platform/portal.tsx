@@ -5,18 +5,9 @@ import { useEffect, useState, type ReactNode, type FormEvent } from "react";
 import {
   LayoutDashboard,
   Store,
-  Network,
-  CalendarDays,
   Layers,
-  SlidersHorizontal,
   Receipt,
-  ChartColumn,
-  Users,
-  Shield,
-  MessagesSquare,
-  Megaphone,
   History,
-  Activity,
   Settings,
   UserRound,
   Plus,
@@ -38,37 +29,18 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { pages, type Section } from "./pages";
 import { request } from "./request";
-const icons = [
-  LayoutDashboard,
-  Store,
-  Network,
-  CalendarDays,
-  Layers,
-  SlidersHorizontal,
-  Receipt,
-  ChartColumn,
-  Users,
-  Shield,
-  MessagesSquare,
-  Megaphone,
-  History,
-  Activity,
-  Settings,
-  UserRound,
-];
+const icons = {
+  overview: LayoutDashboard,
+  restaurants: Store,
+  plans: Layers,
+  billing: Receipt,
+  "audit-logs": History,
+  settings: Settings,
+};
 const flags = ["ordering", "kitchen", "feedback", "counter", "online"] as const;
-const grants = [
-  "locations",
-  "plans",
-  "renew",
-  "features",
-  "billing",
-  "support",
-  "announce",
-  "audit",
-  "analytics",
-];
 type Venue = {
+  parent_blocked?: boolean;
+  owner_locations?: string[];
   restaurant_id: string;
   name: string;
   slug: string;
@@ -91,6 +63,9 @@ type Entry = {
   body: Record<string, string>;
 };
 type Data = {
+  total?: number;
+  paid?: number;
+  billCount?: number;
   venues: Venue[];
   plans: {
     name: string;
@@ -129,18 +104,14 @@ const date = (d: string | null) =>
       })
     : "No expiry";
 const state = (v: Venue) =>
-  !v.active
+  !v.active || v.parent_blocked
     ? "Suspended"
     : v.expires_at && Date.parse(v.expires_at) <= Date.now()
       ? "Expired"
       : v.trial
         ? "Trial"
         : "Active";
-const url = (v: Venue) =>
-  "/platform/" +
-  (v.parent_id ? "branches" : "restaurants") +
-  "/" +
-  v.restaurant_id;
+const url = (v: Venue) => "/platform/restaurants/" + v.restaurant_id;
 function field(
   label: string,
   name: string,
@@ -182,10 +153,12 @@ function choice(label: string, name: string, list: string[], initial?: string) {
   );
 }
 export default function Portal({
+  parentId,
   initial,
   section: s,
   id,
 }: {
+  parentId?: string;
   initial: Data;
   section: Section;
   id?: string;
@@ -198,6 +171,10 @@ export default function Portal({
     [ready, payment] = useState<boolean>(),
     [saved, success] = useState(""),
     [status, change] = useState("");
+  const [tab, chooseTab] = useState("Overview");
+  const [monthly, showMonths] = useState(false);
+  const [page, go] = useState(0);
+  const [filters, filterBy] = useState({ search: "", status: "" });
   const [health, report] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!saved) return;
@@ -210,16 +187,27 @@ export default function Portal({
         .querySelector(".credential-error")
         ?.scrollIntoView({ block: "center" });
   }, [error]);
-  async function run(op: string, payload: object = {}) {
+  async function run(
+    op: string,
+    payload: object = {},
+    nextPage = page,
+    query = filters,
+  ) {
     wait(true);
     fail("");
     success("");
     try {
-      const result = await request(op, payload);
+      const result = await request(op, payload, {
+        section: s,
+        id,
+        page: nextPage,
+        ...query,
+      });
       if (op === "provision-owner") {
         location.replace(
           payload && "parent" in payload && payload.parent
-            ? "/platform/branches"
+            ? "/platform/restaurants/" +
+                ("parent" in payload ? payload.parent : "")
             : "/platform/restaurants",
         );
         return;
@@ -241,18 +229,21 @@ export default function Portal({
         return;
       }
       set(result);
-      if (s === "system-health")
+      go(nextPage);
+      filterBy(query);
+      if (s === "settings")
         request("health")
           .then(report)
           .catch(() => report({ Checks: "Unavailable" }));
       if (op === "create")
         location.assign(
           payload && "parent" in payload && payload.parent
-            ? "/platform/branches"
+            ? "/platform/restaurants/" +
+                ("parent" in payload ? payload.parent : "")
             : "/platform/restaurants",
         );
       if (op !== "list") success("Changes saved");
-      if (op === "list" && s === "system-health")
+      if (op === "list" && s === "settings")
         fetch("/api/razorpay/availability")
           .then((r) => r.json())
           .then((x) => payment(x.enabled))
@@ -265,7 +256,7 @@ export default function Portal({
     }
   }
   useEffect(() => {
-    if (s === "system-health") {
+    if (s === "settings") {
       request("health")
         .then(report)
         .catch(() => report({ Checks: "Unavailable" }));
@@ -360,7 +351,7 @@ export default function Portal({
         a.parent = a.parent || null;
         a.trial = fd.has("trial");
       }
-      if (op === "role") a.rights = fd.getAll("rights");
+
       if (a.publish) a.publish = new Date(String(a.publish)).toISOString();
       const actions: Record<string, string> = {
         owner: "Transfer ownership",
@@ -391,7 +382,11 @@ export default function Portal({
   const locationField = (parent = false, all = false) => (
     <label>
       {parent ? "Parent restaurant" : "Location"}
-      <select name={parent ? "parent" : "id"} required={!parent && !all}>
+      <select
+        defaultValue={parent ? parentId : undefined}
+        name={parent ? "parent" : "id"}
+        required={!parent && !all}
+      >
         {(parent || all) && (
           <option value="">
             {parent ? "Independent restaurant" : "All locations"}
@@ -447,16 +442,26 @@ export default function Portal({
       <button>Record renewal</button>
     </form>
   );
-  const list = vs.filter(
-    (x) =>
-      (s !== "restaurants" || !x.parent_id) &&
-      (s !== "branches" || x.parent_id) &&
-      (!status || state(x) === status) &&
-      [x.name, x.slug, x.plan, x.owner]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
+  const pager = (more: boolean) =>
+    page > 0 || more ? (
+      <div className="tools">
+        <button
+          disabled={page === 0}
+          className="light"
+          onClick={() => run("list", {}, page - 1)}
+        >
+          Previous
+        </button>
+        <span>Page {page + 1}</span>
+        <button
+          disabled={!more}
+          className="light"
+          onClick={() => run("list", {}, page + 1)}
+        >
+          Next
+        </button>
+      </div>
+    ) : null;
   const directory = (items: Venue[]) => (
     <article className="directory">
       {!!items.length && (
@@ -472,11 +477,7 @@ export default function Portal({
           prefetch={false}
           key={x.restaurant_id}
           className="line"
-          href={
-            s === "subscriptions"
-              ? "/platform/subscriptions/" + x.restaurant_id
-              : url(x)
-          }
+          href={url(x)}
         >
           <span>
             <b>{x.name}</b>
@@ -498,8 +499,8 @@ export default function Portal({
       rows("payment")
         .filter((a) => a.parent === x.id)
         .reduce((n, a) => n + Number(a.body.amount), 0);
-  const tickets = rows("ticket"),
-    thread = (x: Entry) => records.filter((a) => a.parent === x.id).reverse();
+  const thread = (x: Entry) =>
+    records.filter((a) => a.parent === x.id).reverse();
   const stats = [
     ["Restaurants", vs.filter((x) => !x.parent_id).length],
     ["Branches", vs.filter((x) => x.parent_id).length],
@@ -522,155 +523,235 @@ export default function Portal({
       {label}
     </button>
   );
-  const access = (role?: Data["roles"][number]) => (
-    <form onSubmit={submit("role")}>
-      {role ? (
-        <>
-          <h2>{role.name}</h2>
-          <input type="hidden" name="name" value={role.name} />
-        </>
-      ) : (
-        field("New role", "name")
-      )}
-      {grants.map((g) => (
-        <label className="check" key={g}>
-          <input
-            type="checkbox"
-            name="rights"
-            value={g}
-            defaultChecked={role?.rights.includes(g)}
-          />
-          {g}
-        </label>
-      ))}
-      <button>Save permissions</button>
-    </form>
-  );
   let body: ReactNode;
+  const historyList = (
+    <>
+      <article>
+        {!d.history?.length && <p>No activity recorded.</p>}
+        {d.history?.slice(0, 25).map((h) => (
+          <details key={h.id}>
+            <summary>
+              {h.entity} · {h.action} ·{" "}
+              {new Date(h.occurred_at).toLocaleString()}
+            </summary>
+            <small>
+              {h.actor || "System"} · {h.record_id}
+            </small>
+            {h.detail != null && (
+              <pre className="whitespace-pre-wrap break-words">
+                {JSON.stringify(h.detail, null, 2)}
+              </pre>
+            )}
+          </details>
+        ))}
+      </article>
+      {pager(d.history?.length > 25)}
+    </>
+  );
+  const statements = (
+    <>
+      {!invoices.length && <p>No invoices recorded.</p>}
+      {invoices.map((x) => (
+        <article key={x.id}>
+          <h2>
+            {find(x.venue)?.name} · {money(Number(x.body.amount))}
+          </h2>
+          <small>
+            Invoice {x.id} · Due {x.body.due} · Subtotal {x.body.subtotal} ·
+            Discount {x.body.discount || 0} · Tax {x.body.tax || 0}%
+          </small>
+          {notice(x)}
+          {thread(x).map((a) => (
+            <div key={a.id}>
+              {money(Number(a.body.amount))}
+              {notice(a)}
+            </div>
+          ))}
+          <b>Balance {money(Number(x.body.amount) - paid(x))}</b>
+          {s === "billing" && Number(x.body.amount) > paid(x) && (
+            <form onSubmit={submit("payment", { parent: x.id })}>
+              {field("Received INR", "amount", "number")}
+              {field("Payment reference", "message")}
+              <button>Record payment</button>
+            </form>
+          )}
+        </article>
+      ))}
+      {pager((page + 1) * 25 < (d.billCount ?? 0))}
+    </>
+  );
   if (id) {
-    if (
-      !v ||
-      (s === "branches" && !v.parent_id) ||
-      (s === "restaurants" && v.parent_id)
-    )
+    if (!v)
       body = (
         <article>
           Location unavailable.{" "}
-          <Link prefetch={false} href="/platform">
-            Overview
-          </Link>
+          <Link href="/platform/restaurants">Restaurants</Link>
         </article>
       );
-    else
+    else {
+      const tabs = [
+        "Overview",
+        ...(can("locations") ? ["Owner"] : []),
+        ...(!v.parent_id ? ["Branches"] : []),
+        ...(can("renew") ? ["Subscription"] : []),
+        ...(can("features") ? ["Features"] : []),
+        ...(can("billing") ? ["Payments"] : []),
+        ...(can("audit") ? ["Activity"] : []),
+      ];
       body = (
         <>
-          <article>
-            <em data-state={state(v)}>{state(v)}</em>
-            <h2>{v.name}</h2>
-            <p>
-              {v.owner || "Unassigned"} · {v.slug} · {v.plan} ·{" "}
-              {date(v.expires_at)}
-            </p>
-            <p>
-              {v.tables} tables · {v.usage} orders this month
-            </p>
-            {v.parent_id && (
-              <Link
-                prefetch={false}
-                href={"/platform/restaurants/" + v.parent_id}
+          <div className="tabs detail-tabs">
+            {tabs.map((key) => (
+              <button
+                key={key}
+                aria-pressed={tab === key}
+                onClick={() => {
+                  chooseTab(key);
+                  if (page) run("list", {}, 0);
+                }}
               >
-                Parent restaurant
-              </Link>
-            )}
-            {can("locations") &&
-              action((v.active ? "Suspend " : "Activate ") + v.name, "toggle", {
-                id,
-                active: !v.active,
-              })}
-          </article>
-          <div className="grid2">
-            {can("renew") && renew(v)}
-            {can("features") && features(v)}
-            {d.owner && v.owner && v.owner_id && (
-              <article>
-                <h2>Owner password</h2>
-                {v.owner_id !== d.uid && (
-                  <form
-                    onSubmit={submit("change-owner-password", {
-                      id,
-                      expectedOwner: v.owner_id,
-                      count: vs.filter((x) => x.owner_id === v.owner_id).length,
-                    })}
-                  >
-                    <p>
-                      This changes the login for{" "}
-                      {vs
-                        .filter((x) => x.owner_id === v.owner_id)
-                        .map((x) => x.name)
-                        .join(", ")}
-                      .
-                    </p>
-                    <PasswordFields />
-                    <button>Change owner password</button>
-                  </form>
-                )}
-                <p>
-                  Send a reset link to {v.owner}. The owner chooses the new
-                  password for all locations using this account.
-                </p>
-                <button
-                  className="light"
-                  onClick={() =>
-                    decide({
-                      label:
-                        "Send a password reset link to " +
-                        v.owner +
-                        " for " +
-                        v.name,
-                      apply: () =>
-                        run("recover-owner", { id, expectedOwner: v.owner_id }),
-                    })
-                  }
-                >
-                  Send reset link
-                </button>
-              </article>
-            )}
-            {can("locations") && (
-              <form onSubmit={submit("owner", { id })}>
-                <h2>Transfer ownership</h2>
-                {field("Verified email", "email", "email")}
-                <button>Replace owner</button>
-              </form>
-            )}
+                {key}
+                {tab === key && <motion.span layoutId="active-section" />}
+              </button>
+            ))}
           </div>
-          {!v.parent_id && (
+          {tab === "Overview" && (
+            <article>
+              <em data-state={state(v)}>{state(v)}</em>
+              <h2>{v.name}</h2>
+              {v.parent_blocked && (
+                <p role="status">
+                  The parent restaurant is suspended. This branch cannot operate
+                  until the parent is active.
+                </p>
+              )}
+              <p>
+                {v.owner || "Owner details restricted"} · {v.slug} · {v.plan} ·{" "}
+                {date(v.expires_at)}
+              </p>
+              <p>
+                {v.tables} tables · {v.usage} orders this month
+              </p>
+              {v.parent_id && (
+                <Link
+                  prefetch={false}
+                  href={"/platform/restaurants/" + v.parent_id}
+                >
+                  Parent restaurant
+                </Link>
+              )}
+              {can("locations") &&
+                action(
+                  (v.active ? "Suspend " : "Activate ") +
+                    v.name +
+                    (!v.parent_id && vs.length > 1
+                      ? " and update access for its branches"
+                      : ""),
+                  "toggle",
+                  {
+                    id,
+                    active: !v.active,
+                  },
+                )}
+            </article>
+          )}
+          {tab === "Owner" && can("locations") && (
+            <div className="grid2">
+              {" "}
+              {d.owner && v.owner && v.owner_id && (
+                <article>
+                  <h2>Owner password</h2>
+                  {v.owner_id !== d.uid && (
+                    <form
+                      onSubmit={submit("change-owner-password", {
+                        id,
+                        expectedOwner: v.owner_id,
+                        count: v.owner_locations?.length ?? 1,
+                      })}
+                    >
+                      <p>
+                        This changes the login for{" "}
+                        {(v.owner_locations ?? [v.name]).join(", ")} .
+                      </p>
+                      <PasswordFields />
+                      <button>Change owner password</button>
+                    </form>
+                  )}
+                  <p>
+                    Send a reset link to {v.owner}. The owner chooses the new
+                    password for all locations using this account.
+                  </p>
+                  <button
+                    className="light"
+                    onClick={() =>
+                      decide({
+                        label:
+                          "Send a password reset link to " +
+                          v.owner +
+                          " for " +
+                          v.name,
+                        apply: () =>
+                          run("recover-owner", {
+                            id,
+                            expectedOwner: v.owner_id,
+                          }),
+                      })
+                    }
+                  >
+                    Send reset link
+                  </button>
+                </article>
+              )}
+              {can("locations") && (
+                <form onSubmit={submit("owner", { id })}>
+                  <h2>Transfer ownership</h2>
+                  {field("Verified email", "email", "email")}
+                  <button>Replace owner</button>
+                </form>
+              )}
+            </div>
+          )}
+          {tab === "Branches" && !v.parent_id && (
             <>
-              <h2>Branches</h2>
+              {can("locations") && (
+                <Link
+                  className="cta"
+                  href={"/platform/restaurants/new?parent=" + v.restaurant_id}
+                >
+                  Add branch
+                </Link>
+              )}
               {directory(vs.filter((x) => x.parent_id === id))}
             </>
           )}
+          {tab === "Subscription" && can("renew") && renew(v)}
+          {tab === "Features" && can("features") && features(v)}
+          {tab === "Payments" && can("billing") && statements}
+          {tab === "Activity" && can("audit") && historyList}
         </>
       );
+    }
   } else
     switch (s) {
       case "overview":
-      case "analytics":
         body = (
           <>
             <Summary
               stats={stats}
-              payments={
-                can("billing")
-                  ? money(invoices.reduce((n, x) => n + paid(x), 0))
-                  : undefined
-              }
+              payments={can("billing") ? money(Number(d.paid ?? 0)) : undefined}
             />
+            {can("analytics") && (
+              <div className="tools">
+                <button className="light" onClick={() => showMonths(!monthly)}>
+                  {monthly ? "View locations" : "View monthly orders"}
+                </button>
+              </div>
+            )}
             <div className="grid2">
               <Volume
-                monthly={s === "analytics"}
+                monthly={monthly}
                 items={
-                  s === "analytics"
+                  monthly
                     ? d.months.map((m) => [m.month, m.orders])
                     : [...vs]
                         .sort((a, b) => b.usage - a.usage)
@@ -711,20 +792,24 @@ export default function Portal({
         );
         break;
       case "restaurants":
-      case "branches":
-      case "subscriptions":
-      case "features":
         body = (
           <>
-            <div className="tools">
+            <form
+              className="tools"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run("list", {}, 0, { search: search.trim(), status });
+              }}
+            >
               <input
                 aria-label="Search locations"
-                placeholder="Search by location, owner or plan"
+                placeholder="Search restaurants and branches"
                 value={search}
                 onChange={(e) => filter(e.target.value)}
               />
               <select
                 aria-label="Status"
+                value={status}
                 onChange={(e) => change(e.target.value)}
               >
                 <option value="">All statuses</option>
@@ -732,15 +817,10 @@ export default function Portal({
                   <option key={k}>{k}</option>
                 ))}
               </select>
-            </div>
-            {s === "features"
-              ? list.map((x) => (
-                  <article key={x.restaurant_id}>
-                    <h2>{x.name}</h2>
-                    {features(x)}
-                  </article>
-                ))
-              : directory(list)}
+              <button>Search</button>
+            </form>
+            {directory(vs)}
+            {pager((page + 1) * 25 < (d.total ?? 0))}
           </>
         );
         break;
@@ -816,175 +896,41 @@ export default function Portal({
               </div>
               <button>Issue invoice</button>
             </form>
-            {invoices.map((x) => (
-              <article key={x.id}>
-                <h2>
-                  {find(x.venue)?.name} · {money(Number(x.body.amount))}
-                </h2>
-                <small>
-                  Invoice {x.id} · Due {x.body.due} · Subtotal {x.body.subtotal}{" "}
-                  · Discount {x.body.discount || 0} · Tax {x.body.tax || 0}%
-                </small>
-                {notice(x)}
-                {thread(x).map((a) => (
-                  <div key={a.id}>
-                    {money(Number(a.body.amount))}
-                    {notice(a)}
-                  </div>
-                ))}
-                <b>Balance {money(Number(x.body.amount) - paid(x))}</b>
-                {Number(x.body.amount) > paid(x) && (
-                  <form onSubmit={submit("payment", { parent: x.id })}>
-                    {field("Received INR", "amount", "number")}
-                    {field("Payment reference", "message")}
-                    <button>Record payment</button>
-                  </form>
-                )}
-              </article>
-            ))}
+            {statements}
             <button onClick={() => window.print()}>Print statement</button>
           </>
         );
         break;
-      case "users":
-        body = (
-          <>
-            <form onSubmit={submit("assign")}>
-              {field("Verified account email", "email", "email")}
-              {choice(
-                "Role",
-                "role",
-                d.roles.map((r) => r.name),
-              )}
-              <button>Assign role</button>
-            </form>
-            {d.users.map((u) => (
-              <article key={u.email}>
-                {u.email} · {u.role}{" "}
-                {action("Remove access", "remove", { email: u.email })}
-              </article>
-            ))}
-          </>
-        );
-        break;
-      case "roles":
-        body = (
-          <div className="grid2">
-            {d.roles.map((r) => (
-              <div key={r.name}>{access(r)}</div>
-            ))}
-            {access()}
-          </div>
-        );
-        break;
-      case "support":
-        body = (
-          <>
-            <form onSubmit={submit("ticket")}>
-              {locationField()}
-              {field("Issue", "message")}
-              {choice("Priority", "priority", ["Normal", "High", "Urgent"])}
-              <button>Open ticket</button>
-            </form>
-            {tickets.map((x) => (
-              <article key={x.id}>
-                <h2>
-                  {find(x.venue)?.name} · {x.body.priority}
-                </h2>
-                {notice(x)}
-                {thread(x).map(notice)}
-                {!!d.agents?.length && (
-                  <form onSubmit={submit("delegate", { parent: x.id })}>
-                    {choice("Assign to", "message", d.agents)}
-                    <button>Assign ticket</button>
-                  </form>
-                )}
-                <form onSubmit={submit("reply", { parent: x.id })}>
-                  {field("Reply to restaurant", "message")}
-                  <button>Reply</button>
-                </form>
-                <form onSubmit={submit("note", { parent: x.id })}>
-                  {field("Internal note", "message")}
-                  <button>Add note</button>
-                </form>
-                <form onSubmit={submit("status", { parent: x.id })}>
-                  {choice(
-                    "Status",
-                    "message",
-                    ["Open", "In progress", "Resolved"],
-                    thread(x)
-                      .filter((a) => a.kind === "status")
-                      .at(-1)?.body.message,
-                  )}
-                  <button>Update</button>
-                </form>
-              </article>
-            ))}
-          </>
-        );
-        break;
-      case "announcements":
-        body = (
-          <>
-            <form onSubmit={submit("announce")}>
-              {locationField(false, true)}
-              {field("Announcement", "message")}
-              {field("Publish at (local time)", "publish", "datetime-local")}
-              <button>Schedule</button>
-            </form>
-            {rows("announce").map((a) => (
-              <article key={a.id}>
-                {find(a.venue)?.name || "All locations"} ·{" "}
-                {new Date(a.body.publish).toLocaleString()}
-                {notice(a)}
-              </article>
-            ))}
-          </>
-        );
-        break;
       case "audit-logs":
-        body = (
-          <article>
-            {d.history?.map((h) => (
-              <details key={h.id}>
-                <summary>
-                  {h.entity} · {h.action} ·{" "}
-                  {new Date(h.occurred_at).toLocaleString()}
-                </summary>
-                <small>
-                  {h.actor || "System"} · {h.record_id}
-                </small>
-                {JSON.stringify(h.detail)}
-              </details>
-            ))}
-          </article>
-        );
-        break;
-      case "system-health":
-        body = (
-          <article>
-            <h2>Connection checks</h2>
-            {Object.entries(health).map(([name, value]) => (
-              <div className="item" key={name}>
-                {name} <b>{value}</b>
-              </div>
-            ))}
-            Razorpay configuration ·{" "}
-            {ready === undefined ? "Unknown" : ready ? "Present" : "Incomplete"}
-          </article>
-        );
+        body = historyList;
         break;
       case "settings":
         body = (
-          <form onSubmit={submit("settings")}>
-            {field(
-              "Platform support email",
-              "message",
-              "email",
-              rows("settings")[0]?.body.message,
-            )}
-            <button>Save contact</button>
-          </form>
+          <>
+            <article>
+              <h2>Connection checks</h2>
+              {Object.entries(health).map(([name, value]) => (
+                <div className="item" key={name}>
+                  {name} <b>{value}</b>
+                </div>
+              ))}
+              Razorpay configuration ·{" "}
+              {ready === undefined
+                ? "Unknown"
+                : ready
+                  ? "Present"
+                  : "Incomplete"}
+            </article>
+            <form onSubmit={submit("settings")}>
+              {field(
+                "Platform support email",
+                "message",
+                "email",
+                rows("settings")[0]?.body.message,
+              )}
+              <button>Save contact</button>
+            </form>
+          </>
         );
         break;
       case "profile":
@@ -1007,53 +953,25 @@ export default function Portal({
     <>
       <Brand />
       <nav>
-        {(
-          [
-            [
-              "Workspace",
-              "overview",
-              "restaurants",
-              "branches",
-              "subscriptions",
-              "plans",
-              "features",
-              "billing",
-              "analytics",
-            ],
-            ["Operations", "support", "announcements", "users", "roles"],
-            ["System", "audit-logs", "system-health", "settings", "profile"],
-          ] as [string, ...Section[]][]
-        ).map(([group, ...keys]) => {
-          const visible = keys.filter((k) => can(pages[k][1]));
-          return visible.length ? (
-            <div key={group}>
-              <small>{group}</small>
-              {visible.map((k) => {
-                const Icon =
-                  icons[(Object.keys(pages) as Section[]).indexOf(k)];
-                return (
-                  <Link
-                    prefetch={false}
-                    key={k}
-                    aria-current={
-                      k === (s === "new" ? "restaurants" : s)
-                        ? "page"
-                        : undefined
-                    }
-                    href={k === "overview" ? "/platform" : "/platform/" + k}
-                  >
-                    <Icon size={17} />
-                    {pages[k][0]}
-                  </Link>
-                );
-              })}
-            </div>
-          ) : null;
-        })}
+        {(Object.keys(icons) as (keyof typeof icons)[])
+          .filter((k) => can(pages[k][1]))
+          .map((k) => {
+            const Icon = icons[k];
+            return (
+              <Link
+                key={k}
+                prefetch={false}
+                aria-current={
+                  k === (s === "new" ? "restaurants" : s) ? "page" : undefined
+                }
+                href={k === "overview" ? "/platform" : "/platform/" + k}
+              >
+                <Icon size={17} />
+                {pages[k][0]}
+              </Link>
+            );
+          })}
       </nav>
-      <button className="light" onClick={() => run("logout")}>
-        <LogOut size={16} /> Sign out
-      </button>
     </>
   );
   return (
@@ -1077,15 +995,27 @@ export default function Portal({
                 <RefreshCw size={16} />
               </motion.div>
             </button>
-            <Link prefetch={false} className="profile" href="/platform/profile">
-              <UserRound size={17} />
-              {d.role}
-            </Link>
+            <details className="account">
+              <summary className="profile">
+                <UserRound size={17} />
+                {d.role} ▾
+              </summary>
+              <div>
+                <Link prefetch={false} href="/platform/profile">
+                  My profile
+                </Link>
+                <button className="light" onClick={() => run("logout")}>
+                  <LogOut size={16} />
+                  Sign out
+                </button>
+              </div>
+            </details>
           </header>
           <div className="title">
             <h1>{v?.name || pages[s][0]}</h1>
             {can("locations") &&
-              ["overview", "restaurants", "branches"].includes(s) && (
+              !id &&
+              ["overview", "restaurants"].includes(s) && (
                 <Link
                   prefetch={false}
                   className="cta"

@@ -16,6 +16,8 @@ export default function QRTableEntryPage() {
 
   useEffect(() => {
     let mounted = true;
+    sessionStorage.removeItem("tt-venue");
+    sessionStorage.removeItem("active_table_number");
     resolveTableContext(restaurantSlug, tableToken).then((res) => {
       if (!mounted) return;
       if (res.valid && res.restaurant && res.tableNumber) {
@@ -61,4 +63,5 @@ export default function QRTableEntryPage() {
     </main>
   );
 }
+
 
