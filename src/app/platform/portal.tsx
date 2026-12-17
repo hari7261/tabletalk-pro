@@ -1,4 +1,5 @@
 "use client";
+import { OwnerLogin, PasswordFields } from "./password";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode, type FormEvent } from "react";
 import {
@@ -203,12 +204,34 @@ export default function Portal({
     const timer = setTimeout(() => success(""), 3500);
     return () => clearTimeout(timer);
   }, [saved]);
+  useEffect(() => {
+    if (error)
+      document
+        .querySelector(".credential-error")
+        ?.scrollIntoView({ block: "center" });
+  }, [error]);
   async function run(op: string, payload: object = {}) {
     wait(true);
     fail("");
     success("");
     try {
       const result = await request(op, payload);
+      if (op === "provision-owner") {
+        location.replace(
+          payload && "parent" in payload && payload.parent
+            ? "/platform/branches"
+            : "/platform/restaurants",
+        );
+        return;
+      }
+      if (op === "change-owner-password") {
+        success("Owner password changed");
+        return;
+      }
+      if (op === "change-my-password") {
+        location.replace("/platform/login");
+        return;
+      }
       if (op === "recover-owner") {
         success("Password reset requested");
         return;
@@ -294,6 +317,44 @@ export default function Portal({
       e.preventDefault();
       const fd = new FormData(e.currentTarget),
         a: Record<string, unknown> = Object.fromEntries(fd);
+      if ("password" in a) {
+        if (a.password !== a.confirm) {
+          fail("Passwords do not match.");
+          return;
+        }
+        if (
+          String(a.password).trim().length < 12 ||
+          new TextEncoder().encode(String(a.password)).length > 72
+        ) {
+          fail("Use at least 12 characters and at most 72 bytes.");
+          return;
+        }
+        delete a.confirm;
+        const form = e.currentTarget;
+        if (op === "create") {
+          a.parent = a.parent || null;
+          a.trial = fd.has("trial");
+          return decide({
+            label: "Create " + a.name + " and a new login for " + a.email,
+            apply: () => run("provision-owner", a),
+          });
+        }
+        const label =
+          op === "change-my-password"
+            ? "Change your password and sign in again"
+            : "Change the password for " +
+              v?.owner +
+              " across " +
+              (extra as { count: number }).count +
+              " location(s)";
+        return decide({
+          label,
+          apply: () => {
+            form.reset();
+            run(op, { ...a, ...extra });
+          },
+        });
+      }
       if (op === "features") for (const f of flags) a[f] = fd.has(f);
       if (op === "create") {
         a.parent = a.parent || null;
@@ -533,6 +594,26 @@ export default function Portal({
             {d.owner && v.owner && v.owner_id && (
               <article>
                 <h2>Owner password</h2>
+                {v.owner_id !== d.uid && (
+                  <form
+                    onSubmit={submit("change-owner-password", {
+                      id,
+                      expectedOwner: v.owner_id,
+                      count: vs.filter((x) => x.owner_id === v.owner_id).length,
+                    })}
+                  >
+                    <p>
+                      This changes the login for{" "}
+                      {vs
+                        .filter((x) => x.owner_id === v.owner_id)
+                        .map((x) => x.name)
+                        .join(", ")}
+                      .
+                    </p>
+                    <PasswordFields />
+                    <button>Change owner password</button>
+                  </form>
+                )}
                 <p>
                   Send a reset link to {v.owner}. The owner chooses the new
                   password for all locations using this account.
@@ -671,7 +752,7 @@ export default function Portal({
               {field("Location name", "name")}
               {field("URL slug", "slug")}
               {field("Address", "address")}
-              {field("Verified owner email", "email", "email")}
+              {!d.owner && field("Verified owner email", "email", "email")}
               {locationField(true)}
               {plan()}
               {field("Tables", "tables", "number", 1)}
@@ -681,6 +762,7 @@ export default function Portal({
               <input type="checkbox" name="trial" defaultChecked />
               Trial
             </label>
+            {d.owner && <OwnerLogin />}
             <button>Create location</button>
           </form>
         );
@@ -912,6 +994,11 @@ export default function Portal({
             {d.uid}
             <p>{d.rights.join(" · ")}</p>
             <p>{rows("settings")[0]?.body.message}</p>
+            <form onSubmit={submit("change-my-password")}>
+              <h2>Change my password</h2>
+              <PasswordFields current />
+              <button>Change password and sign out</button>
+            </form>
           </article>
         );
         break;
@@ -1008,7 +1095,11 @@ export default function Portal({
                 </Link>
               )}
           </div>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="credential-error" role="alert">
+              {error}
+            </p>
+          )}
           {saved && (
             <motion.p
               role="status"

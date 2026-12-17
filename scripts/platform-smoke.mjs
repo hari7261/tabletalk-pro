@@ -58,6 +58,60 @@ try {
   assert.equal(await send("employee", "verified"), 403);
   assert.equal(await send("local", "old"), 409);
   assert.equal(await send("local", "verified"), 200);
+  const ownerAction = async (token, op, payload) =>
+    (
+      await p.request.post(root + "/api", {
+        headers: {
+          origin: new URL(root).origin,
+          cookie: "tt-console=" + token,
+        },
+        data: { op, payload },
+      })
+    ).status();
+  const change = {
+    id: "1",
+    expectedOwner: "verified",
+    count: 2,
+    password: "fixture-owner-only",
+  };
+  assert.equal(
+    await ownerAction("employee", "change-owner-password", change),
+    403,
+  );
+  assert.equal(
+    await ownerAction("local", "change-owner-password", {
+      ...change,
+      expectedOwner: "wrong",
+    }),
+    409,
+  );
+  assert.equal(
+    await ownerAction("local", "provision-owner", {
+      ...change,
+      name: "Test",
+      email: "owner@example.test",
+      slug: "test",
+      tables: 1,
+      days: 14,
+      plan: "Standard",
+    }),
+    409,
+  );
+  await p.goto(root + "/restaurants/1");
+  await p.fill("[name=password]", change.password);
+  await p.fill("[name=confirm]", change.password);
+  await p.getByRole("button", { name: "Change owner password" }).click();
+  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.getByText("Owner password changed").waitFor();
+  await p.goto(root + "/restaurants/new");
+  await p.fill("[name=name]", "New location");
+  await p.fill("[name=slug]", "new-location");
+  await p.fill("[name=email]", "new@example.test");
+  await p.fill("[name=password]", change.password);
+  await p.fill("[name=confirm]", change.password);
+  await p.getByRole("button", { name: "Create location" }).click();
+  await p.getByRole("button", { name: "Confirm" }).click();
+  await p.waitForURL(root + "/restaurants");
 
   await p.setViewportSize({ width: 360, height: 800 });
   await p.getByRole("button", { name: "Toggle navigation" }).click();
@@ -100,8 +154,15 @@ try {
         errors.push([width, s]);
     }
   }
-  await p.getByText("Sign out").click();
+  await p.getByText("Sign out", { exact: true }).click();
   await p.waitForURL(root + "/login");
+  assert.equal(
+    await ownerAction("local", "change-my-password", {
+      current: "test",
+      password: "fixture-owner-only",
+    }),
+    200,
+  );
   assert.equal(extraLists, 0);
   await p.goto(new URL("/reset-password", root).href);
   await p.getByText(/link is invalid or expired/).waitFor();
