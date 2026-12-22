@@ -115,13 +115,13 @@ export async function verifyCustomerEmailOtp(params: {
     body: JSON.stringify({ name, email, otp }),
   });
   const payload = await res.json().catch(() => ({}));
-  if (!res.ok || !payload?.tokenHash) {
+  if (!res.ok || !payload?.accessToken || !payload?.refreshToken) {
     throw Error(payload?.error || "Invalid or expired code. Try again.");
   }
 
-  const { data, error } = await supabase.auth.verifyOtp({
-    token_hash: payload.tokenHash,
-    type: "magiclink",
+  const { data, error } = await supabase.auth.setSession({
+    access_token: payload.accessToken,
+    refresh_token: payload.refreshToken,
   });
   if (error) throw error;
   const user = data.session?.user ?? data.user;
