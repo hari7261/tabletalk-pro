@@ -83,12 +83,32 @@ function MenuContent() {
       <header className="rounded-b-[2.5rem] bg-surface-warm px-4 pb-6 pt-8">
         <div className="mx-auto max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-            Table {restaurant.table} · Dine in
+            {restaurant.table ? (
+              <>
+                Table {restaurant.table} · Dine in ·{" "}
+                <a
+                  href={restaurant.slug ? `/${restaurant.slug}` : "/"}
+                  className="underline underline-offset-2"
+                >
+                  Change
+                </a>
+              </>
+            ) : (
+              <>
+                Browsing menu ·{" "}
+                <a
+                  href={restaurant.slug ? `/${restaurant.slug}` : "/"}
+                  className="underline underline-offset-2"
+                >
+                  Select table
+                </a>
+              </>
+            )}
           </p>
           <h1 className="mt-1 text-3xl font-bold">{restaurant.name}</h1>
           <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Star className="size-4 fill-accent text-accent" /> {restaurant.rating} · {restaurant.reviews} reviews ·{" "}
-            {restaurant.tagline}
+            <Star className="size-4 fill-accent text-accent" /> {restaurant.rating} · {restaurant.reviews} reviews
+            {restaurant.tagline ? ` · ${restaurant.tagline}` : ""}
           </p>
 
           <div className="mt-5">

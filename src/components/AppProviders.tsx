@@ -4,6 +4,29 @@ import { AuthProvider } from "@/lib/auth-store";
 import { CustomerEntry } from "./CustomerEntry";
 import { CartProvider } from "@/lib/cart-store";
 import { Toaster } from "@/components/ui/sonner";
+
+const RESERVED_ROOTS = new Set([
+  "",
+  "admin",
+  "api",
+  "cart",
+  "checkout",
+  "item",
+  "kds",
+  "menu",
+  "orders",
+  "platform",
+  "profile",
+  "r",
+  "reset-password",
+  "track",
+]);
+
+function isDirectRestaurantPath(path: string): boolean {
+  const parts = path.split("/").filter(Boolean);
+  return parts.length === 1 && !RESERVED_ROOTS.has(parts[0].toLowerCase());
+}
+
 export default function AppProviders({
   children,
 }: {
@@ -16,7 +39,19 @@ export default function AppProviders({
     path === "/platform" ||
     path.startsWith("/platform/")
   )
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        <Toaster position="top-center" richColors />
+      </>
+    );
+  if (isDirectRestaurantPath(path))
+    return (
+      <>
+        {children}
+        <Toaster position="top-center" richColors />
+      </>
+    );
   if (/^\/(admin|kds)(\/|$)/.test(path))
     return (
       <AuthProvider staff>

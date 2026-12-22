@@ -626,8 +626,16 @@ export default function Portal({
                 </p>
               )}
               <p>
-                {v.owner || "Owner details restricted"} · {v.slug} · {v.plan} ·{" "}
-                {date(v.expires_at)}
+                {v.owner || "Owner details restricted"} ·{" "}
+                <a
+                  href={`/${v.slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ textDecoration: "underline" }}
+                >
+                  /{v.slug}
+                </a>{" "}
+                · {v.plan} · {date(v.expires_at)}
               </p>
               <p>
                 {v.tables} tables · {v.usage} orders this month

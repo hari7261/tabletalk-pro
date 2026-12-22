@@ -66,6 +66,8 @@ function CheckoutContent() {
   const [serverTotal, setServerTotal] = useState(0);
   const [taxRate, setTaxRate] = useState(5.0);
   const [currency, setCurrency] = useState("INR");
+  const [onlineReady, setOnlineReady] = useState<boolean | null>(null);
+  const [counterEnabled, setCounterEnabled] = useState(false);
 
   useEffect(() => {
     const savedTable =
@@ -76,6 +78,21 @@ function CheckoutContent() {
         table: savedTable || res.table,
       });
     });
+    venue()
+      .then(async (r) => {
+        const [{ data }, gateway] = await Promise.all([
+          db.rpc("tt_channels", { r }),
+          fetch("/api/razorpay/availability")
+            .then((res) => res.json())
+            .catch(() => ({ enabled: false })),
+        ]);
+        setCounterEnabled(!!data?.counter);
+        setOnlineReady(!!(data?.online && gateway?.enabled));
+      })
+      .catch(() => {
+        setOnlineReady(false);
+        setCounterEnabled(false);
+      });
     if (lines.length > 0) {
       validateAndCalculateOrder(lines, coupon).then((res) => {
         if (res.valid) {
@@ -241,8 +258,21 @@ function CheckoutContent() {
       <div className="mx-auto max-w-2xl px-4 pb-32 pt-8">
         <h1 className="text-2xl font-bold">{mode === "online" ? "Payment" : "Pay at counter"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {count} item{count === 1 ? "" : "s"} · Table {restaurant.table}
+          {count} item{count === 1 ? "" : "s"} ·{" "}
+          {restaurant.table ? `Table ${restaurant.table}` : "No table selected"}
         </p>
+
+        {!restaurant.table && (
+          <div className="surface-card mt-5 flex items-center justify-between gap-3 border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <span>Choose your table before placing your order.</span>
+            <a
+              href={restaurant.slug ? `/${restaurant.slug}` : "/"}
+              className="shrink-0 rounded-full bg-amber-600 px-4 py-2 text-xs font-semibold text-white"
+            >
+              Choose table
+            </a>
+          </div>
+        )}
 
         <div className="surface-card mt-6 p-5">
           <div className="flex items-center justify-between">
@@ -257,54 +287,90 @@ function CheckoutContent() {
         </div>
 
         {mode === "online" ? (
-          <>
-            <h2 className="mt-7 text-lg font-semibold">Choose a payment method</h2>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {methods.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMethod(m.id)}
-                  className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
-                    method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
-                  }`}
+          onlineReady === false ? (
+            <div className="surface-card mt-6 space-y-3 p-5">
+              <p className="text-sm font-semibold">Online payment is currently unavailable</p>
+              <p className="text-sm text-muted-foreground">
+                Digital payments (UPI, Cards, Net Banking, Wallets) haven&apos;t been switched on for this
+                restaurant yet.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {counterEnabled && (
+                  <a
+                    href="/checkout?mode=counter"
+                    className="press rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+                  >
+                    Switch to Pay at counter
+                  </a>
+                )}
+                <a
+                  href="/cart"
+                  className="press rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold"
                 >
-                  <span className="grid size-10 place-items-center rounded-2xl bg-surface">
-                    <m.icon className="size-5 text-primary" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-semibold">{m.label}</span>
-                    <span className="block text-xs text-muted-foreground">{m.hint}</span>
-                  </span>
-                </button>
-              ))}
+                  Back to cart
+                </a>
+              </div>
             </div>
-            <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · Dedicated payment model &
-              webhook verification
-            </p>
-          </>
+          ) : (
+            <>
+              <h2 className="mt-7 text-lg font-semibold">Choose a payment method</h2>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {methods.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMethod(m.id)}
+                    className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
+                      method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
+                    }`}
+                  >
+                    <span className="grid size-10 place-items-center rounded-2xl bg-surface">
+                      <m.icon className="size-5 text-primary" />
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">{m.label}</span>
+                      <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · UPI, Cards, Net Banking &amp;
+                Wallets
+              </p>
+            </>
+          )
         ) : (
           <div className="surface-card mt-6 flex gap-3 p-5">
             <Building2 className="size-5 shrink-0 text-primary" />
             <p className="text-sm text-muted-foreground">
-              Your order goes straight to the kitchen. Settle the bill at the counter when you're done — your
+              Your order goes straight to the kitchen. Settle the bill at the counter when you&apos;re done — your
               table number is attached automatically.
             </p>
           </div>
         )}
 
+        {!user && (
+          <p className="mt-5 text-center text-xs text-muted-foreground">
+            No login was needed to browse the menu. Sign in quickly when placing your order so you can track it live.
+          </p>
+        )}
+
         <button
           type="button"
-          disabled={busy || count === 0}
+          disabled={busy || count === 0 || !restaurant.table || (mode === "online" && onlineReady === false)}
           onClick={handlePlaceOrder}
-          className="press mt-8 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
+          className="press mt-4 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
         >
           {busy
             ? "Processing order..."
-            : mode === "online"
-              ? `Pay ${inr(serverTotal)} with Razorpay`
-              : "Place order"}
+            : !user
+              ? mode === "online"
+                ? `Sign in & pay ${inr(serverTotal)}`
+                : "Sign in & place order"
+              : mode === "online"
+                ? `Pay ${inr(serverTotal)} with Razorpay`
+                : "Place order"}
         </button>
 
         <AuthModal
