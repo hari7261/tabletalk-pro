@@ -36,6 +36,15 @@ try {
   await p.click("form button");
   await p.waitForURL(root + "/");
   assert.equal(await venue(), "a");
+  await p.goto(root + "/bad");
+  await p.getByText("Restaurant not found").waitFor();
+  assert.equal(await venue(), null);
+  await p.goto(root + "/oak");
+  await p.getByText("Browse Menu").waitFor();
+  assert.equal(await venue(), "a");
+  await p.getByRole("button", { name: "T-01" }).click();
+  await p.waitForURL(root + "/menu?table=T-01");
+  assert.equal(await venue(), "a");
   await p.goto(root + "/r/bad/table/key");
   await p.getByText("Invalid QR Code").waitFor();
   assert.equal(await venue(), null);

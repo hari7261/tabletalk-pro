@@ -28,7 +28,12 @@ export default function CartPage() {
   } = useCart();
   const [code, setCode] = useState("");
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
-  const [channels, setChannels] = useState<{ online: boolean; counter: boolean }>();
+  const [channels, setChannels] = useState<{
+    online: boolean;
+    counter: boolean;
+    restaurantOnline: boolean;
+    gatewayReady: boolean;
+  }>();
   useEffect(() => {
     venue()
       .then(async (r) => {
@@ -36,9 +41,23 @@ export default function CartPage() {
         const gateway = await fetch("/api/razorpay/availability")
           .then((res) => res.json())
           .catch(() => ({ enabled: false }));
-        setChannels({ online: !!(data?.online && gateway.enabled), counter: !!data?.counter });
+        const restaurantOnline = !!data?.online;
+        const gatewayReady = !!gateway?.enabled;
+        setChannels({
+          online: restaurantOnline && gatewayReady,
+          counter: !!data?.counter,
+          restaurantOnline,
+          gatewayReady,
+        });
       })
-      .catch(() => setChannels({ online: false, counter: false }));
+      .catch(() =>
+        setChannels({
+          online: false,
+          counter: false,
+          restaurantOnline: false,
+          gatewayReady: false,
+        }),
+      );
   }, []);
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
     name: "Restaurant",
@@ -97,7 +116,9 @@ export default function CartPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold">Your order</h1>
-          <p className="text-xs text-muted-foreground">Table {restaurant.table} · Dine in</p>
+          <p className="text-xs text-muted-foreground">
+            {restaurant.table ? `Table ${restaurant.table} · Dine in` : "No table selected yet · Dine in"}
+          </p>
         </div>
       </header>
 
@@ -216,9 +237,21 @@ export default function CartPage() {
             <span>{inr(total)}</span>
           </div>
 
-          <div className="mt-6 flex gap-2">
+          {!restaurant.table && (
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              <span>Select your table before placing your order.</span>
+              <a
+                href={restaurant.slug ? `/${restaurant.slug}` : "/"}
+                className="shrink-0 rounded-full bg-amber-600 px-3 py-1.5 font-semibold text-white"
+              >
+                Choose table
+              </a>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap gap-2">
             {channels && !channels.counter && !channels.online && (
-              <p>Ordering is currently unavailable at this location.</p>
+              <p className="text-sm text-muted-foreground">Ordering is currently unavailable at this location.</p>
             )}
             {channels?.counter && (
               <Link
@@ -237,6 +270,12 @@ export default function CartPage() {
               </Link>
             )}
           </div>
+          {channels?.restaurantOnline && !channels.gatewayReady && (
+            <p className="mt-3 rounded-2xl bg-surface-warm px-4 py-2.5 text-xs text-muted-foreground">
+              Online payments (UPI, Cards, Wallets) are not set up on this site yet.{" "}
+              {channels.counter ? "Please use Pay at counter for now." : "Ask the staff to enable payment options."}
+            </p>
+          )}
         </div>
       </div>
     </CustomerShell>

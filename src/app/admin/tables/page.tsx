@@ -115,6 +115,55 @@ export default function TablesPage() {
           </div>
         </section>
 
+        {/* Public Menu Link */}
+        {restaurantSlug && (
+          <section className="surface-card mt-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+                Public Menu Link
+              </p>
+              <p className="mt-0.5 truncate text-sm font-medium text-foreground">
+                /{restaurantSlug}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Customers can open this link directly to pick a table and browse the menu — no login required.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const url = `${window.location.origin}/${restaurantSlug}`;
+                  navigator.clipboard.writeText(url).then(() => {
+                    setCopiedToken("__public__");
+                    toast.success("Copied public menu link!");
+                    setTimeout(() => setCopiedToken(null), 2000);
+                  });
+                }}
+                className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold hover:border-primary/50"
+              >
+                {copiedToken === "__public__" ? (
+                  <>
+                    <Check className="size-3.5 text-success" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="size-3.5" /> Copy link
+                  </>
+                )}
+              </button>
+              <a
+                href={`/${restaurantSlug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+              >
+                Open <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+          </section>
+        )}
+
         {/* Table Cards Grid */}
         <div className="mt-8 grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {tableList.map((t) => {

@@ -24,8 +24,9 @@ export function CustomerEntry({ children }: { children: ReactNode }) {
       <QrCode className="mb-5 size-10 text-primary" />
       <h1 className="text-3xl font-bold">Choose your restaurant</h1>
       <p className="my-4 text-muted-foreground">
-        Scan the QR code on your table with your camera, or enter the
-        restaurant’s URL slug below.
+        Scan the QR code on your table, open your restaurant’s direct link
+        (for example, <strong>/your-restaurant</strong>), or enter its short
+        name below.
       </p>
       <form
         className="surface-card grid gap-4 p-5"
