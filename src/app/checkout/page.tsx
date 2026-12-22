@@ -1,7 +1,7 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
-import { Building2, CreditCard, Landmark, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ShieldCheck, Smartphone } from "lucide-react";
 import { Suspense, useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 
@@ -13,13 +13,6 @@ import { inr } from "@/lib/menu-data";
 import { db, venue } from "@/lib/venue";
 import { validateAndCalculateOrder } from "@/lib/services/payment";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
-
-const methods = [
-  { id: "upi", label: "UPI", hint: "GPay, PhonePe, Paytm", icon: Smartphone },
-  { id: "card", label: "Card", hint: "Visa, Mastercard, RuPay", icon: CreditCard },
-  { id: "netbanking", label: "Net Banking", hint: "All major banks", icon: Landmark },
-  { id: "wallet", label: "Wallets", hint: "Paytm, Amazon Pay", icon: Wallet },
-];
 
 const loadRazorpayScript = () => {
   return new Promise((resolve) => {
@@ -40,18 +33,13 @@ const loadRazorpayScript = () => {
 };
 
 function CheckoutContent() {
-  const searchParams = useSearchParams();
-  const mode = (searchParams.get("mode") as "online" | "counter") || "online";
-
   const { lines, coupon, count, clear } = useCart();
   const { user } = useAuth();
   const router = useRouter();
 
-  const [method, setMethod] = useState("upi");
   const [busy, setBusy] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  // Client order token for idempotency
   const clientOrderTokenRef = useRef(false);
 
   const [restaurant, setRestaurant] = useState<RestaurantInfo>({
@@ -67,7 +55,8 @@ function CheckoutContent() {
   const [taxRate, setTaxRate] = useState(5.0);
   const [currency, setCurrency] = useState("INR");
   const [onlineReady, setOnlineReady] = useState<boolean | null>(null);
-  const [counterEnabled, setCounterEnabled] = useState(false);
+  const [missingKeys, setMissingKeys] = useState<string[]>([]);
+  const [restaurantOnline, setRestaurantOnline] = useState<boolean>(true);
 
   useEffect(() => {
     const savedTable =
@@ -84,14 +73,16 @@ function CheckoutContent() {
           db.rpc("tt_channels", { r }),
           fetch("/api/razorpay/availability")
             .then((res) => res.json())
-            .catch(() => ({ enabled: false })),
+            .catch(() => ({ enabled: false, missing: [] })),
         ]);
-        setCounterEnabled(!!data?.counter);
-        setOnlineReady(!!(data?.online && gateway?.enabled));
+        const rOnline = !!data?.online;
+        const gwReady = !!gateway?.enabled;
+        setRestaurantOnline(rOnline);
+        setMissingKeys(Array.isArray(gateway?.missing) ? gateway.missing : []);
+        setOnlineReady(rOnline && gwReady);
       })
       .catch(() => {
         setOnlineReady(false);
-        setCounterEnabled(false);
       });
     if (lines.length > 0) {
       validateAndCalculateOrder(lines, coupon).then((res) => {
@@ -106,10 +97,9 @@ function CheckoutContent() {
 
   const handlePlaceOrder = async (overrideUser?: any) => {
     const activeUser = overrideUser || user;
-    // 1. Auth Check (Mandatory before order placement)
     if (!activeUser) {
-      toast.info("Please login or register to complete your order", {
-        description: "Your cart items will be preserved.",
+      toast.info("Please sign in to complete your UPI payment", {
+        description: "Your cart items are saved.",
       });
       setShowAuthModal(true);
       return;
@@ -123,7 +113,6 @@ function CheckoutContent() {
     clientOrderTokenRef.current = true;
     setBusy(true);
     try {
-      // 2. Dynamic Server-side Price & Inventory Recalculation
       const calc = await validateAndCalculateOrder(lines, coupon);
       if (!calc.valid) {
         setBusy(false);
@@ -131,13 +120,18 @@ function CheckoutContent() {
         return;
       }
 
-      if (mode === "online" && !(await fetch("/api/razorpay/availability").then((res) => res.json())).enabled)
-        throw Error("Online payment is unavailable. Return to your cart for payment options.");
+      const gateway = await fetch("/api/razorpay/availability").then((res) => res.json());
+      if (!gateway.enabled) {
+        throw Error(
+          `Razorpay is not configured on the server${gateway.missing?.length ? ` (missing: ${gateway.missing.join(", ")})` : ""}.`,
+        );
+      }
+
       const r = await venue();
       const basket = lines.map(({ itemId, qty, options }) => ({ itemId, qty, options }));
       const key =
         "checkout:" +
-        JSON.stringify([r, activeUser.id, restaurant.table, basket, coupon, mode, method, calc.grandTotal]);
+        JSON.stringify([r, activeUser.id, restaurant.table, basket, coupon, "online", "upi", calc.grandTotal]);
       const token = sessionStorage.getItem(key) || crypto.randomUUID();
       sessionStorage.setItem(key, token);
       const { data: order, error } = await db.rpc("tt_checkout", {
@@ -145,7 +139,7 @@ function CheckoutContent() {
         seat: restaurant.table,
         lines: basket,
         code: coupon || null,
-        method: mode === "online" ? method : "counter",
+        method: "upi",
         token,
         expected: calc.grandTotal,
       });
@@ -168,7 +162,7 @@ function CheckoutContent() {
         if (!res.ok) throw Error(result.error);
         return result;
       };
-      if (mode === "online" && !order.paid) {
+      if (!order.paid) {
         const loaded = await loadRazorpayScript();
         if (!loaded) {
           setBusy(false);
@@ -193,6 +187,20 @@ function CheckoutContent() {
             name: restaurant.name,
             description: `Table ${restaurant.table} Dine-in Order`,
             order_id: rzp.razorpayOrderId,
+            config: {
+              display: {
+                blocks: {
+                  upi: {
+                    name: "Pay via UPI",
+                    instruments: [{ method: "upi" }],
+                  },
+                },
+                sequence: ["block.upi"],
+                preferences: {
+                  show_default_blocks: false,
+                },
+              },
+            },
             prefill: {
               name: activeUser?.user_metadata?.name || "",
               email: activeUser?.email || "",
@@ -239,7 +247,7 @@ function CheckoutContent() {
       const orderRes = { formattedId: order.id };
       setBusy(false);
       clear();
-      toast.success(mode === "online" ? "Payment successful!" : "Order placed at counter", {
+      toast.success("UPI payment successful!", {
         description: `Order #${orderRes.formattedId.slice(0, 8).toUpperCase()} · Table ${restaurant.table} · ${inr(calc.grandTotal)}`,
       });
       router.push(`/track?orderId=${encodeURIComponent(orderRes.formattedId)}`);
@@ -256,7 +264,7 @@ function CheckoutContent() {
   return (
     <CustomerShell>
       <div className="mx-auto max-w-2xl px-4 pb-32 pt-8">
-        <h1 className="text-2xl font-bold">{mode === "online" ? "Payment" : "Pay at counter"}</h1>
+        <h1 className="text-2xl font-bold">UPI Payment</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {count} item{count === 1 ? "" : "s"} ·{" "}
           {restaurant.table ? `Table ${restaurant.table}` : "No table selected"}
@@ -277,7 +285,7 @@ function CheckoutContent() {
         <div className="surface-card mt-6 p-5">
           <div className="flex items-center justify-between">
             <div>
-              <span className="block text-sm text-muted-foreground">Estimated total</span>
+              <span className="block text-sm text-muted-foreground">Payable total</span>
               <span className="block text-[11px] text-muted-foreground">
                 Includes {taxRate}% GST ({currency})
               </span>
@@ -286,91 +294,52 @@ function CheckoutContent() {
           </div>
         </div>
 
-        {mode === "online" ? (
-          onlineReady === false ? (
-            <div className="surface-card mt-6 space-y-3 p-5">
-              <p className="text-sm font-semibold">Online payment is currently unavailable</p>
-              <p className="text-sm text-muted-foreground">
-                Digital payments (UPI, Cards, Net Banking, Wallets) haven&apos;t been switched on for this
-                restaurant yet.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {counterEnabled && (
-                  <a
-                    href="/checkout?mode=counter"
-                    className="press rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
-                  >
-                    Switch to Pay at counter
-                  </a>
-                )}
-                <a
-                  href="/cart"
-                  className="press rounded-full border border-border bg-card px-5 py-2.5 text-sm font-semibold"
-                >
-                  Back to cart
-                </a>
-              </div>
-            </div>
-          ) : (
-            <>
-              <h2 className="mt-7 text-lg font-semibold">Choose a payment method</h2>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                {methods.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setMethod(m.id)}
-                    className={`press flex items-center gap-3 rounded-3xl border p-4 text-left transition-colors ${
-                      method === m.id ? "border-primary bg-surface-warm" : "border-border bg-card"
-                    }`}
-                  >
-                    <span className="grid size-10 place-items-center rounded-2xl bg-surface">
-                      <m.icon className="size-5 text-primary" />
-                    </span>
-                    <span>
-                      <span className="block text-sm font-semibold">{m.label}</span>
-                      <span className="block text-xs text-muted-foreground">{m.hint}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
-                <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · UPI, Cards, Net Banking &amp;
-                Wallets
-              </p>
-            </>
-          )
-        ) : (
-          <div className="surface-card mt-6 flex gap-3 p-5">
-            <Building2 className="size-5 shrink-0 text-primary" />
-            <p className="text-sm text-muted-foreground">
-              Your order goes straight to the kitchen. Settle the bill at the counter when you&apos;re done — your
-              table number is attached automatically.
+        <div className="surface-card mt-6 flex items-center gap-4 border-primary bg-surface-warm p-4">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-card">
+            <Smartphone className="size-5 text-primary" />
+          </span>
+          <div>
+            <span className="block text-sm font-semibold">UPI · Razorpay Instant Pay</span>
+            <span className="block text-xs text-muted-foreground">
+              GPay, PhonePe, Paytm, BHIM, or any UPI app · No offline counter option
+            </span>
+          </div>
+        </div>
+
+        {onlineReady === false && (
+          <div className="surface-card mt-5 space-y-2 border border-destructive/30 bg-destructive/5 p-4 text-sm">
+            <p className="font-semibold text-destructive">UPI payment is not ready yet</p>
+            <p className="text-xs text-muted-foreground">
+              {missingKeys.length > 0
+                ? `Missing server keys: ${missingKeys.join(", ")}. Add them in your hosting environment variables.`
+                : !restaurantOnline
+                  ? "Online payments are turned off for this restaurant in the platform console."
+                  : "Unable to verify payment settings."}
             </p>
           </div>
         )}
 
+        <p className="mt-4 inline-flex items-center gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="size-4 text-success" /> Secured by Razorpay · Verified and recorded in database
+        </p>
+
         {!user && (
           <p className="mt-5 text-center text-xs text-muted-foreground">
-            No login was needed to browse the menu. Sign in quickly when placing your order so you can track it live.
+            No login was needed to browse the menu. Sign in quickly when paying so your order is linked to you.
           </p>
         )}
 
         <button
           type="button"
-          disabled={busy || count === 0 || !restaurant.table || (mode === "online" && onlineReady === false)}
-          onClick={handlePlaceOrder}
+          disabled={busy || count === 0 || !restaurant.table || onlineReady === false}
+          onClick={() => handlePlaceOrder()}
           className="press mt-4 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
         >
           {busy
-            ? "Processing order..."
+            ? "Opening Razorpay UPI..."
             : !user
-              ? mode === "online"
-                ? `Sign in & pay ${inr(serverTotal)}`
-                : "Sign in & place order"
-              : mode === "online"
-                ? `Pay ${inr(serverTotal)} with Razorpay`
-                : "Place order"}
+              ? `Sign in & pay ${inr(serverTotal)} via UPI`
+              : `Pay ${inr(serverTotal)} via UPI`}
         </button>
 
         <AuthModal
