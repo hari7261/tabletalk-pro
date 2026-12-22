@@ -70,16 +70,18 @@ export async function POST(req: Request) {
       })
       .catch(() => {});
 
-    await (db.from("customer_profiles") as any)
-      .upsert(
+    try {
+      await (db.from("customer_profiles") as any).upsert(
         {
           id: linkData.user.id,
           name: finalName,
           email,
         },
         { onConflict: "id" },
-      )
-      .catch(() => {});
+      );
+    } catch {
+      /* tt_checkout also ensures customer_profiles row exists */
+    }
 
     const res = NextResponse.json({
       verified: true,
