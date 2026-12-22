@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
@@ -39,36 +40,38 @@ export async function POST(req: Request) {
     const finalName = name || challenge.name;
     const db = adminSupabase();
 
-    // Ensure a confirmed user exists for this verified email without sending any Supabase email
-    await db.auth.admin
+    // Ensure a confirmed user exists before generating a session link (never mutate user after generateLink)
+    const created = await db.auth.admin
       .createUser({
         email,
         email_confirm: true,
         user_metadata: { name: finalName },
       })
-      .catch(() => {});
+      .catch(() => null);
 
     const { data: linkData, error: linkErr } = await db.auth.admin.generateLink({
       type: "magiclink",
       email,
     });
 
-    if (linkErr || !linkData?.user || !linkData?.properties?.hashed_token) {
+    if (linkErr || !linkData?.user || !linkData?.properties) {
       return NextResponse.json(
-        { error: "Could not start verified session. Check SUPABASE_SERVICE_ROLE_KEY." },
+        { error: linkErr?.message || "Could not start verified session. Check SUPABASE_SERVICE_ROLE_KEY." },
         { status: 500 },
       );
     }
 
-    await db.auth.admin
-      .updateUserById(linkData.user.id, {
-        email_confirm: true,
-        user_metadata: {
-          ...(linkData.user.user_metadata || {}),
-          name: finalName,
-        },
-      })
-      .catch(() => {});
+    if (!created?.data?.user && !linkData.user.email_confirmed_at) {
+      await db.auth.admin
+        .updateUserById(linkData.user.id, {
+          email_confirm: true,
+          user_metadata: {
+            ...(linkData.user.user_metadata || {}),
+            name: finalName,
+          },
+        })
+        .catch(() => {});
+    }
 
     try {
       await (db.from("customer_profiles") as any).upsert(
@@ -83,10 +86,41 @@ export async function POST(req: Request) {
       /* tt_checkout also ensures customer_profiles row exists */
     }
 
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+    const anon = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    let session = null;
+    if (linkData.properties.hashed_token) {
+      const { data: v1 } = await anon.auth.verifyOtp({
+        token_hash: linkData.properties.hashed_token,
+        type: (linkData.properties.verification_type as "magiclink" | "signup") || "magiclink",
+      });
+      session = v1?.session ?? null;
+    }
+    if (!session && linkData.properties.email_otp) {
+      const { data: v2 } = await anon.auth.verifyOtp({
+        email,
+        token: linkData.properties.email_otp,
+        type: "email",
+      });
+      session = v2?.session ?? null;
+    }
+
+    if (!session?.access_token || !session?.refresh_token) {
+      return NextResponse.json(
+        { error: "Could not issue customer session. Please try again." },
+        { status: 500 },
+      );
+    }
+
     const res = NextResponse.json({
       verified: true,
       email,
-      tokenHash: linkData.properties.hashed_token,
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
     });
     res.cookies.delete(OTP_COOKIE);
     return res;
