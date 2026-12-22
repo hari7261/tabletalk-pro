@@ -10,20 +10,32 @@ export async function POST(req: Request) {
       !/^pay_[a-zA-Z0-9]+$/.test(id) ||
       !matches(data.provider_order_id + "|" + id, body.signature, secret)
     )
-      throw Error();
+      throw Error("Invalid payment signature.");
     const response = await fetch("https://api.razorpay.com/v1/payments/" + id, {
       headers,
       cache: "no-store",
     });
-    if (!response.ok) throw Error();
-    const payment = await response.json();
-    if (payment.id !== id || payment.order_id !== data.provider_order_id) throw Error();
+    if (!response.ok) throw Error("Could not verify payment with Razorpay.");
+    let payment = await response.json();
+    if (payment.id !== id || payment.order_id !== data.provider_order_id) {
+      throw Error("Payment order mismatch.");
+    }
+    if (payment.status === "authorized") {
+      const capRes = await fetch(`https://api.razorpay.com/v1/payments/${id}/capture`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ amount: Math.round(Number(o.grand_total) * 100), currency: "INR" }),
+      });
+      if (!capRes.ok) throw Error("Could not capture authorized payment.");
+      payment = await capRes.json();
+    }
     await capture(payment, null);
     return Response.json({ success: true });
-  } catch {
-    return Response.json(
-      { error: "Payment not yet confirmed. Check order history before paying again." },
-      { status: 409 },
-    );
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message
+        ? err.message
+        : "Payment not yet confirmed. Check order history before paying again.";
+    return Response.json({ error: message }, { status: 409 });
   }
 }

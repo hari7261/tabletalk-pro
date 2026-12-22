@@ -4,15 +4,20 @@ export async function POST(req: Request) {
     const { db, o, headers, keyId } = await orderContext(req);
     const { data: access } = await db
       .from("tt_access")
-      .select("online,expires_at,restaurants(is_active)")
+      .select("online,ordering,expires_at,restaurants(is_active)")
       .eq("restaurant_id", o.restaurant_id)
       .single();
     if (
       !access?.online ||
+      !access?.ordering ||
       !(access.restaurants as any)?.is_active ||
       (access.expires_at && Date.parse(access.expires_at) <= Date.now())
-    )
-      throw Error();
+    ) {
+      return Response.json(
+        { error: "Online UPI payment is not enabled for this restaurant." },
+        { status: 409 },
+      );
+    }
     const lookup = () => db.from("payments").select("provider_order_id").eq("order_id", o.id).single();
     let { data } = await lookup();
     const amount = Math.round(Number(o.grand_total) * 100);
@@ -20,11 +25,32 @@ export async function POST(req: Request) {
       const res = await fetch("https://api.razorpay.com/v1/orders", {
         method: "POST",
         headers,
-        body: JSON.stringify({ amount, currency: "INR", receipt: o.id }),
+        body: JSON.stringify({
+          amount,
+          currency: "INR",
+          receipt: o.id,
+          payment_capture: 1,
+          notes: {
+            order_id: o.id,
+            restaurant_id: o.restaurant_id,
+            table_number: o.table_number,
+            payment_method: "upi",
+          },
+        }),
       });
-      if (!res.ok) throw Error();
+      if (!res.ok) {
+        return Response.json(
+          { error: "Could not create Razorpay payment order. Check your Razorpay keys." },
+          { status: 502 },
+        );
+      }
       const intent = await res.json();
-      if (!intent.id || intent.amount !== amount || intent.currency !== "INR") throw Error();
+      if (!intent.id || intent.amount !== amount || intent.currency !== "INR") {
+        return Response.json(
+          { error: "Razorpay returned an invalid order payload." },
+          { status: 502 },
+        );
+      }
       const { error } = await db
         .from("payments")
         .insert({
@@ -36,17 +62,25 @@ export async function POST(req: Request) {
           provider: "razorpay",
           provider_order_id: intent.id,
           status: "created",
-          metadata: { checkout: "v2" },
+          metadata: { checkout: "v2", method: "upi" },
         });
-      if (error && error.code !== "23505") throw Error();
+      if (error && error.code !== "23505") {
+        return Response.json(
+          { error: "Unable to record payment intent in the database." },
+          { status: 500 },
+        );
+      }
       data = (await lookup()).data;
     }
-    if (!data) throw Error();
+    if (!data) {
+      return Response.json(
+        { error: "Unable to load payment order from database." },
+        { status: 500 },
+      );
+    }
     return Response.json({ keyId, amount, razorpayOrderId: data.provider_order_id });
-  } catch {
-    return Response.json(
-      { error: "Unable to start payment. Check your order before retrying." },
-      { status: 409 },
-    );
+  } catch (err) {
+    const message = err instanceof Error && err.message ? err.message : "Unable to start payment. Check your order before retrying.";
+    return Response.json({ error: message }, { status: 409 });
   }
 }

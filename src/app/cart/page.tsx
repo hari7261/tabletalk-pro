@@ -30,9 +30,9 @@ export default function CartPage() {
   const [menuList, setMenuList] = useState<MenuItem[]>([]);
   const [channels, setChannels] = useState<{
     online: boolean;
-    counter: boolean;
     restaurantOnline: boolean;
     gatewayReady: boolean;
+    missing: string[];
   }>();
   useEffect(() => {
     venue()
@@ -40,22 +40,22 @@ export default function CartPage() {
         const { data } = await db.rpc("tt_channels", { r });
         const gateway = await fetch("/api/razorpay/availability")
           .then((res) => res.json())
-          .catch(() => ({ enabled: false }));
+          .catch(() => ({ enabled: false, missing: [] }));
         const restaurantOnline = !!data?.online;
         const gatewayReady = !!gateway?.enabled;
         setChannels({
           online: restaurantOnline && gatewayReady,
-          counter: !!data?.counter,
           restaurantOnline,
           gatewayReady,
+          missing: Array.isArray(gateway?.missing) ? gateway.missing : [],
         });
       })
       .catch(() =>
         setChannels({
           online: false,
-          counter: false,
           restaurantOnline: false,
           gatewayReady: false,
+          missing: [],
         }),
       );
   }, []);
@@ -249,31 +249,23 @@ export default function CartPage() {
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap gap-2">
-            {channels && !channels.counter && !channels.online && (
-              <p className="text-sm text-muted-foreground">Ordering is currently unavailable at this location.</p>
-            )}
-            {channels?.counter && (
-              <Link
-                href="/checkout?mode=counter"
-                className="press flex-1 rounded-full border border-blue-500/20 bg-blue-500/10 backdrop-blur-md py-3.5 text-center text-sm font-semibold text-blue-600 hover:bg-blue-500/20 active:scale-95 shadow-[0_4px_16px_rgba(59,130,246,0.08)] transition-all duration-300"
-              >
-                Pay at counter
-              </Link>
-            )}
-            {channels?.online && (
-              <Link
-                href="/checkout?mode=online"
-                className="press flex-[1.4] rounded-full bg-primary py-3.5 text-center text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:bg-primary/95 transition-colors"
-              >
-                Pay now · {inr(total)}
-              </Link>
-            )}
+          <div className="mt-6">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Payment method · Online only
+            </p>
+            <Link
+              href="/checkout"
+              className="press flex w-full items-center justify-between rounded-full bg-primary px-5 py-4 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:bg-primary/95 transition-colors"
+            >
+              <span>Pay with UPI (GPay, PhonePe, Paytm)</span>
+              <span>{inr(total)} →</span>
+            </Link>
           </div>
-          {channels?.restaurantOnline && !channels.gatewayReady && (
+          {channels && !channels.online && (
             <p className="mt-3 rounded-2xl bg-surface-warm px-4 py-2.5 text-xs text-muted-foreground">
-              Online payments (UPI, Cards, Wallets) are not set up on this site yet.{" "}
-              {channels.counter ? "Please use Pay at counter for now." : "Ask the staff to enable payment options."}
+              {!channels.gatewayReady
+                ? `Razorpay is not configured on this server yet${channels.missing.length ? ` (missing: ${channels.missing.join(", ")})` : ""}.`
+                : "Online UPI payment is currently turned off for this restaurant in the platform console."}
             </p>
           )}
         </div>
