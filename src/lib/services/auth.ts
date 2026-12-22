@@ -88,14 +88,15 @@ export async function sendCustomerEmailOtp(params: {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw Error("Enter a valid email address.");
   }
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      shouldCreateUser: true,
-      data: { name },
-    },
+  const res = await fetch("/api/auth/send-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email }),
   });
-  if (error) throw error;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Error(data?.error || "Could not send verification code. Try again.");
+  }
 }
 
 export async function verifyCustomerEmailOtp(params: {
@@ -105,32 +106,26 @@ export async function verifyCustomerEmailOtp(params: {
 }) {
   const name = params.name.trim();
   const email = params.email.trim().toLowerCase();
-  const token = params.token.trim();
-  if (!token) throw Error("Enter the verification code sent to your email.");
+  const otp = params.token.trim();
+  if (!otp) throw Error("Enter the verification code sent to your email.");
+
+  const res = await fetch("/api/auth/verify-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, email, otp }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload?.tokenHash) {
+    throw Error(payload?.error || "Invalid or expired code. Try again.");
+  }
 
   const { data, error } = await supabase.auth.verifyOtp({
-    email,
-    token,
-    type: "email",
+    token_hash: payload.tokenHash,
+    type: "magiclink",
   });
   if (error) throw error;
   const user = data.session?.user ?? data.user;
-  if (!user) throw Error("Verification failed. Please request a new code.");
-
-  if (name) {
-    await supabase.auth.updateUser({ data: { name } }).catch(() => {});
-    await (supabase.from("customer_profiles") as any)
-      .upsert(
-        {
-          id: user.id,
-          name,
-          email: user.email || email,
-        },
-        { onConflict: "id" },
-      )
-      .catch(() => {});
-  }
-
+  if (!user) throw Error("Could not establish verified session. Please try again.");
   return user;
 }
 
