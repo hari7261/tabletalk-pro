@@ -164,6 +164,7 @@ export default function Access({ children }: { children: ReactNode }) {
           Sign in to TableTalk
         </button>
         <AuthModal
+          mode="staff"
           isOpen={open}
           onClose={() => show(false)}
           onSuccess={() => show(false)}

@@ -35,8 +35,8 @@ export default function ProfilePage() {
     <CustomerShell>
       <main className="mx-auto max-w-md p-8">
         <h1 className="text-2xl font-bold">Your account</h1>
-        <p className="my-3 text-muted-foreground">Sign in to see your orders and receipts.</p>
-        <button disabled={loading} onClick={()=>setOpen(true)} className="rounded-full bg-primary px-5 py-3 text-primary-foreground">Sign in or register</button>
+        <p className="my-3 text-muted-foreground">Verify your email with a one-time code to view your orders and receipts.</p>
+        <button disabled={loading} onClick={()=>setOpen(true)} className="rounded-full bg-primary px-5 py-3 text-primary-foreground">Verify email with OTP</button>
         <AuthModal isOpen={open} onClose={()=>setOpen(false)} onSuccess={()=>setOpen(false)} />
       </main>
     </CustomerShell>

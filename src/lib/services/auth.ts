@@ -78,27 +78,63 @@ export async function getCurrentCustomerProfile(): Promise<CustomerProfileData |
   }
 }
 
-// Password-only application flow. No passwordless fallback on failed sign-in.
-export async function signUpCustomer(params: {
+export async function sendCustomerEmailOtp(params: {
   name: string;
   email: string;
-  phone?: string;
-  password: string;
-}) {
+}): Promise<void> {
+  const name = params.name.trim();
   const email = params.email.trim().toLowerCase();
-  if (!params.name.trim()) throw Error("Enter your name.");
-  if (params.password.length < 8 || !params.password.trim() || params.password.trim().toLowerCase() === email) {
-    throw Error("Choose at least 8 characters and a password different from your email.");
+  if (!name) throw Error("Enter your name.");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw Error("Enter a valid email address.");
   }
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await supabase.auth.signInWithOtp({
     email,
-    password: params.password,
-    options: { data: { name: params.name.trim(), phone: params.phone?.trim() || "" } },
+    options: {
+      shouldCreateUser: true,
+      data: { name },
+    },
   });
   if (error) throw error;
-  return data.session?.user ?? null;
 }
 
+export async function verifyCustomerEmailOtp(params: {
+  name: string;
+  email: string;
+  token: string;
+}) {
+  const name = params.name.trim();
+  const email = params.email.trim().toLowerCase();
+  const token = params.token.trim();
+  if (!token) throw Error("Enter the verification code sent to your email.");
+
+  const { data, error } = await supabase.auth.verifyOtp({
+    email,
+    token,
+    type: "email",
+  });
+  if (error) throw error;
+  const user = data.session?.user ?? data.user;
+  if (!user) throw Error("Verification failed. Please request a new code.");
+
+  if (name) {
+    await supabase.auth.updateUser({ data: { name } }).catch(() => {});
+    await (supabase.from("customer_profiles") as any)
+      .upsert(
+        {
+          id: user.id,
+          name,
+          email: user.email || email,
+        },
+        { onConflict: "id" },
+      )
+      .catch(() => {});
+  }
+
+  return user;
+}
+
+// Staff / privileged password sign-in
 export async function signInCustomer(email: string, password: string) {
   if (!password) throw Error("Enter your password.");
   const { data, error } = await supabase.auth.signInWithPassword({

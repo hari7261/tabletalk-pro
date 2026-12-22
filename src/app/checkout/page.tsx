@@ -325,7 +325,7 @@ function CheckoutContent() {
 
         {!user && (
           <p className="mt-5 text-center text-xs text-muted-foreground">
-            No login was needed to browse the menu. Sign in quickly when paying so your order is linked to you.
+            No login was needed to browse the menu. Verify your name and email with a quick OTP when paying.
           </p>
         )}
 
@@ -338,7 +338,7 @@ function CheckoutContent() {
           {busy
             ? "Opening Razorpay UPI..."
             : !user
-              ? `Sign in & pay ${inr(serverTotal)} via UPI`
+              ? `Verify email & pay ${inr(serverTotal)} via UPI`
               : `Pay ${inr(serverTotal)} via UPI`}
         </button>
 

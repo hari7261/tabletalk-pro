@@ -2,15 +2,32 @@ import { orderContext } from "../server";
 export async function POST(req: Request) {
   try {
     const { db, o, headers, keyId } = await orderContext(req);
-    const { data: access } = await db
+    const { data: access, error: accessError } = await db
       .from("tt_access")
-      .select("online,ordering,expires_at,restaurants(is_active)")
+      .select("online,ordering,expires_at,parent_id")
       .eq("restaurant_id", o.restaurant_id)
-      .single();
+      .maybeSingle();
+    const { data: venueRow, error: venueError } = await db
+      .from("restaurants")
+      .select("is_active")
+      .eq("id", o.restaurant_id)
+      .maybeSingle();
+    let parentActive = true;
+    if (access?.parent_id) {
+      const { data: parentRow } = await db
+        .from("restaurants")
+        .select("is_active")
+        .eq("id", access.parent_id)
+        .maybeSingle();
+      parentActive = Boolean(parentRow?.is_active);
+    }
     if (
+      accessError ||
+      venueError ||
       !access?.online ||
       !access?.ordering ||
-      !(access.restaurants as any)?.is_active ||
+      !venueRow?.is_active ||
+      !parentActive ||
       (access.expires_at && Date.parse(access.expires_at) <= Date.now())
     ) {
       return Response.json(
