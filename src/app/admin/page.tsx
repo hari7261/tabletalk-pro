@@ -6,6 +6,7 @@ import {
   BarChart3,
   CalendarCheck,
   ChefHat,
+  CreditCard,
   IndianRupee,
   LayoutGrid,
   MessageSquareHeart,
@@ -87,6 +88,12 @@ export default function AdminPage() {
             >
               <ChefHat className="size-4" /> Kitchen display
             </Link>)}
+            <Link
+              href="/admin/payments"
+              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
+            >
+              <CreditCard className="size-4 text-primary" /> Payments
+            </Link>
             <Link
               href="/admin/tables"
               className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
