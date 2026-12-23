@@ -94,6 +94,18 @@ export interface DetailedOrderItem {
   options?: string[];
 }
 
+export interface DetailedOrderPayment {
+  status: string;
+  method: string;
+  utr: string | null;
+  vpa: string | null;
+  providerOrderId: string | null;
+  providerPaymentId: string | null;
+  capturedAt: string | null;
+  rawCapturedAt: string | null;
+  failureReason: string | null;
+}
+
 export interface DetailedOrderReceipt {
   restaurantId:string;
   id: string;
@@ -111,6 +123,7 @@ export interface DetailedOrderReceipt {
   items: DetailedOrderItem[];
   itemsSummary: string;
   hasReviewed: boolean;
+  paymentDetails: DetailedOrderPayment | null;
 }
 
 export async function fetchOrderReceipt(orderIdentifier: string): Promise<DetailedOrderReceipt | null> {
@@ -154,6 +167,17 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
         ),
         reviews (
           id
+        ),
+        payments (
+          status,
+          payment_method,
+          utr,
+          vpa,
+          provider_order_id,
+          provider_payment_id,
+          captured_at,
+          failure_reason,
+          metadata
         )
       `)
       .eq("id", resolvedId)
@@ -191,6 +215,31 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
     const discount = o.discount ? Number(o.discount) : 0;
     const tax = o.tax ? Number(o.tax) : 0;
 
+    const pRow = Array.isArray(o.payments) ? o.payments[0] : o.payments;
+    const meta = pRow?.metadata || {};
+    const rawCap = pRow?.captured_at || null;
+    const paymentDetails: DetailedOrderPayment | null = pRow
+      ? {
+          status: pRow.status || o.payment_status,
+          method: pRow.payment_method || meta.method || o.payment_method || "upi",
+          utr: pRow.utr || meta.utr || meta.acquirer_data?.rrn || null,
+          vpa: pRow.vpa || meta.vpa || null,
+          providerOrderId: pRow.provider_order_id || null,
+          providerPaymentId: pRow.provider_payment_id || null,
+          rawCapturedAt: rawCap,
+          capturedAt: rawCap
+            ? new Date(rawCap).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : null,
+          failureReason: pRow.failure_reason || null,
+        }
+      : null;
+
     return {
       id: `#${o.id.slice(0, 6).toUpperCase()}`,
       rawId: o.id,
@@ -208,6 +257,7 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
       items,
       itemsSummary: itemsSummary || "Dine-in items",
       hasReviewed,
+      paymentDetails,
     };
   } catch (err) {
     console.error("Error fetching order receipt:", err);
@@ -257,9 +307,29 @@ export async function updateOrderStage(orderId: string, stage: KitchenStage): Pr
       return { success: false, error: error.message };
     }
 
+    if (stage === "served") {
+      try {
+        const {
+          data: { session },
+        } = await db.auth.getSession();
+        if (session?.access_token) {
+          fetch("/api/orders/send-receipt", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + session.access_token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ orderId: currentOrder.id }),
+          }).catch(() => {});
+        }
+      } catch {
+        /* Receipt email is best-effort and never blocks kitchen state transition */
+      }
+    }
+
     return { success: true };
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Failed to update order stage";
+    const msg = err instanceof Error ? err.message : "Failed to update order status";
     return { success: false, error: msg };
   }
 }

@@ -58,6 +58,10 @@ interface OrderSnapshot {
   items: OrderItem[];
   grandTotal: number;
   paymentMethod: string;
+  paymentStatus: string;
+  utr?: string | null;
+  vpa?: string | null;
+  capturedAt?: string | null;
 }
 
 /** Fetch the current order from the database by orderId (supports #ABCDEF short format) */
@@ -75,18 +79,28 @@ async function fetchOrderSnapshot(orderId: string): Promise<OrderSnapshot | null
         kitchen_stage,
         grand_total,
         payment_method,
+        payment_status,
         order_items (
           item_title,
           quantity,
           unit_price,
           options_price,
           selected_options
+        ),
+        payments (
+          utr,
+          vpa,
+          captured_at,
+          metadata
         )
       `)
       .eq("id", resolvedId)
       .maybeSingle();
 
     if (error || !order) return null;
+
+    const pRow = Array.isArray(order.payments) ? order.payments[0] : order.payments;
+    const meta = pRow?.metadata || {};
 
     return {
       id: order.id,
@@ -100,6 +114,17 @@ async function fetchOrderSnapshot(orderId: string): Promise<OrderSnapshot | null
       })),
       grandTotal: Number(order.grand_total),
       paymentMethod: order.payment_method,
+      paymentStatus: order.payment_status || "pending",
+      utr: pRow?.utr || meta.utr || meta.acquirer_data?.rrn || null,
+      vpa: pRow?.vpa || meta.vpa || null,
+      capturedAt: pRow?.captured_at
+        ? new Date(pRow.captured_at).toLocaleString("en-IN", {
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : null,
     };
   } catch {
     return null;
@@ -626,8 +651,17 @@ function TrackContent() {
             <span className="text-base font-bold">{inr(order.grandTotal)}</span>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground capitalize">
-            Payment: {order.paymentMethod === "counter" ? "Pay at counter" : order.paymentMethod}
+            Payment: {order.paymentMethod === "counter" ? "Pay at counter" : order.paymentMethod} ·{" "}
+            <span className="font-semibold text-foreground">{order.paymentStatus}</span>
+            {order.capturedAt ? ` · Paid ${order.capturedAt}` : ""}
           </p>
+          {(order.vpa || order.utr) && (
+            <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+              {order.vpa ? `VPA: ${order.vpa}` : ""}
+              {order.vpa && order.utr ? " · " : ""}
+              {order.utr ? `UTR: ${order.utr}` : ""}
+            </p>
+          )}
         </div>
 
         {/* ── Actions ── */}

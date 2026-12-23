@@ -1,6 +1,7 @@
 "use client";
 
 import { StaffMenu, useStaff } from "@/components/Access";
+import { TableRowsSkeleton } from "@/components/ui/PageLoader";
 import { inr } from "@/lib/menu-data";
 import { db } from "@/lib/venue";
 import Link from "next/link";
@@ -132,7 +133,9 @@ export default function AdminPaymentsPage() {
 
   const stats = useMemo(() => {
     const paid = rows.filter((r) => r.status === "paid");
-    const pending = rows.filter((r) => r.status === "created" || r.status === "pending" || r.status === "authorized");
+    const pending = rows.filter((r) =>
+      ["created", "pending", "authorized"].includes(r.status),
+    );
     const failed = rows.filter((r) => r.status === "failed");
     const collected = paid.reduce((sum, r) => sum + r.amountInr, 0);
     return {
@@ -147,7 +150,8 @@ export default function AdminPaymentsPage() {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
       if (tab === "paid" && r.status !== "paid") return false;
-      if (tab === "pending" && !["created", "pending", "authorized"].includes(r.status)) return false;
+      if (tab === "pending" && !["created", "pending", "authorized"].includes(r.status))
+        return false;
       if (tab === "failed" && r.status !== "failed") return false;
       if (!q) return true;
       return (
@@ -294,11 +298,9 @@ export default function AdminPaymentsPage() {
           </div>
         </section>
 
-        <section className="mt-6 space-y-3">
+        <section className="mt-6">
           {loading ? (
-            <div className="surface-card p-8 text-center text-sm text-muted-foreground">
-              Loading payment records...
-            </div>
+            <TableRowsSkeleton rows={6} />
           ) : filtered.length === 0 ? (
             <div className="surface-card p-8 text-center">
               <CreditCard className="mx-auto size-8 text-muted-foreground" />
@@ -308,91 +310,121 @@ export default function AdminPaymentsPage() {
               </p>
             </div>
           ) : (
-            filtered.map((r) => (
-              <div key={r.id} className="surface-card p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold">Order #{r.shortCode}</span>
-                      <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold">
-                        Table {r.tableNumber}
-                      </span>
-                      <StatusBadge status={r.status} />
-                      <span className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-semibold uppercase">
-                        {r.method}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {r.customerName} · {r.customerEmail}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {new Date(r.capturedAt || r.createdAt).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-3 sm:flex-col sm:items-end">
-                    <span className="text-xl font-bold">{inr(r.amountInr)}</span>
-                    {r.status !== "paid" && (
-                      <button
-                        type="button"
-                        disabled={syncingOrderId === r.orderId}
-                        onClick={() => syncWithRazorpay(r.orderId)}
-                        className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold hover:border-primary/50 disabled:opacity-60"
-                      >
-                        <RefreshCw
-                          className={`size-3.5 ${syncingOrderId === r.orderId ? "animate-spin" : ""}`}
-                        />
-                        {syncingOrderId === r.orderId ? "Checking..." : "Sync with Razorpay"}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="mt-4 grid gap-2 border-t border-border pt-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  <DetailCell
-                    label="UTR / RRN"
-                    value={r.utr || "—"}
-                    copyable={Boolean(r.utr)}
-                    copied={copiedId === `${r.id}:utr`}
-                    onCopy={() => r.utr && copyText(`${r.id}:utr`, r.utr, "UTR")}
-                  />
-                  <DetailCell
-                    label="UPI VPA"
-                    value={r.vpa || "—"}
-                    copyable={Boolean(r.vpa)}
-                    copied={copiedId === `${r.id}:vpa`}
-                    onCopy={() => r.vpa && copyText(`${r.id}:vpa`, r.vpa, "VPA")}
-                  />
-                  <DetailCell
-                    label="Razorpay Payment ID"
-                    value={r.providerPaymentId || "—"}
-                    copyable={Boolean(r.providerPaymentId)}
-                    copied={copiedId === `${r.id}:pay`}
-                    onCopy={() =>
-                      r.providerPaymentId &&
-                      copyText(`${r.id}:pay`, r.providerPaymentId, "Payment ID")
-                    }
-                  />
-                  <DetailCell
-                    label="Razorpay Order ID"
-                    value={r.providerOrderId}
-                    copyable={r.providerOrderId !== "—"}
-                    copied={copiedId === `${r.id}:ord`}
-                    onCopy={() => copyText(`${r.id}:ord`, r.providerOrderId, "Order ID")}
-                  />
-                </div>
-
-                {(r.failureCode || r.failureReason) && r.status !== "paid" && (
-                  <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                    {r.failureCode ? `[${r.failureCode}] ` : ""}
-                    {r.failureReason || "Payment failed"}
-                  </p>
-                )}
+            <div className="surface-card overflow-hidden rounded-3xl">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[920px] text-left text-sm">
+                  <thead className="border-b border-border bg-surface-warm text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3.5">Order &amp; Table</th>
+                      <th className="px-4 py-3.5">Customer</th>
+                      <th className="px-4 py-3.5">Amount</th>
+                      <th className="px-4 py-3.5">Status</th>
+                      <th className="px-4 py-3.5">UTR / RRN</th>
+                      <th className="px-4 py-3.5">UPI VPA</th>
+                      <th className="px-4 py-3.5">Razorpay IDs</th>
+                      <th className="px-4 py-3.5">Paid / Created</th>
+                      <th className="px-4 py-3.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filtered.map((r) => (
+                      <tr key={r.id} className="transition-colors hover:bg-surface/60">
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-bold text-foreground">#{r.shortCode}</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            Table {r.tableNumber}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-medium text-foreground">{r.customerName}</div>
+                          <div className="mt-0.5 max-w-[180px] truncate text-xs text-muted-foreground">
+                            {r.customerEmail}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top font-bold text-foreground">
+                          {inr(r.amountInr)}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <StatusBadge status={r.status} />
+                          <div className="mt-1 text-[10px] font-semibold uppercase text-muted-foreground">
+                            {r.method}
+                          </div>
+                          {(r.failureCode || r.failureReason) && r.status !== "paid" && (
+                            <p className="mt-1 max-w-[180px] text-[11px] text-destructive">
+                              {r.failureCode ? `[${r.failureCode}] ` : ""}
+                              {r.failureReason}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <CopyableCode
+                            value={r.utr}
+                            copied={copiedId === `${r.id}:utr`}
+                            onCopy={() => r.utr && copyText(`${r.id}:utr`, r.utr, "UTR")}
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <CopyableCode
+                            value={r.vpa}
+                            copied={copiedId === `${r.id}:vpa`}
+                            onCopy={() => r.vpa && copyText(`${r.id}:vpa`, r.vpa, "VPA")}
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <CopyableCode
+                            value={r.providerPaymentId}
+                            copied={copiedId === `${r.id}:pay`}
+                            onCopy={() =>
+                              r.providerPaymentId &&
+                              copyText(`${r.id}:pay`, r.providerPaymentId, "Payment ID")
+                            }
+                          />
+                          <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                            {r.providerOrderId}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-xs text-muted-foreground">
+                          <div>
+                            {new Date(r.capturedAt || r.createdAt).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </div>
+                          <div>
+                            {new Date(r.capturedAt || r.createdAt).toLocaleTimeString("en-IN", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-right">
+                          {r.status !== "paid" ? (
+                            <button
+                              type="button"
+                              disabled={syncingOrderId === r.orderId}
+                              onClick={() => syncWithRazorpay(r.orderId)}
+                              className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold hover:border-primary/50 disabled:opacity-60"
+                            >
+                              <RefreshCw
+                                className={`size-3.5 ${
+                                  syncingOrderId === r.orderId ? "animate-spin" : ""
+                                }`}
+                              />
+                              {syncingOrderId === r.orderId ? "Syncing…" : "Sync"}
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
+                              <CheckCircle2 className="size-3.5" /> Settled
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))
+            </div>
           )}
         </section>
       </div>
@@ -404,56 +436,46 @@ function StatusBadge({ status }: { status: string }) {
   const s = status.toLowerCase();
   if (s === "paid") {
     return (
-      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-700">
+      <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-700">
         Paid
       </span>
     );
   }
   if (s === "failed") {
     return (
-      <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-red-700">
+      <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-red-700">
         Failed
       </span>
     );
   }
   return (
-    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
       {status}
     </span>
   );
 }
 
-function DetailCell({
-  label,
+function CopyableCode({
   value,
-  copyable,
   copied,
   onCopy,
 }: {
-  label: string;
-  value: string;
-  copyable?: boolean;
-  copied?: boolean;
-  onCopy?: () => void;
+  value: string | null;
+  copied: boolean;
+  onCopy: () => void;
 }) {
+  if (!value) return <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <div className="rounded-xl bg-surface px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-0.5 flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-xs font-semibold">{value}</span>
-        {copyable && onCopy && (
-          <button
-            type="button"
-            onClick={onCopy}
-            className="shrink-0 text-muted-foreground hover:text-primary"
-            aria-label={`Copy ${label}`}
-          >
-            {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
-          </button>
-        )}
-      </div>
+    <div className="inline-flex max-w-[170px] items-center gap-1.5 rounded-lg bg-surface px-2 py-1">
+      <span className="truncate font-mono text-xs font-semibold text-foreground">{value}</span>
+      <button
+        type="button"
+        onClick={onCopy}
+        className="shrink-0 text-muted-foreground hover:text-primary"
+        aria-label={`Copy ${value}`}
+      >
+        {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+      </button>
     </div>
   );
 }

@@ -29,6 +29,7 @@ import {
 } from "@/lib/services/orders";
 import { fetchRestaurantInfo, type RestaurantInfo } from "@/lib/services/restaurant";
 import { LottieFlower, LottieBottomLotus } from "@/components/ui/lottie-flower";
+import { PageLoader } from "@/components/ui/PageLoader";
 
 // 5-Petal Botanical Saffron / Lotus Crown Flower matching reference image
 function LotusFlower({ className = "w-11 h-7 text-[#A37B3E]" }: { className?: string }) {
@@ -330,13 +331,11 @@ export default function OrderDetailPage() {
   if (loading) {
     return (
       <CustomerShell>
-        <div className="py-24 text-center">
-          <div className="mx-auto size-12 rounded-2xl bg-amber-500/10 text-amber-600 grid place-items-center animate-spin mb-4">
-            <Clock className="size-6" />
-          </div>
-          <p className="text-sm font-semibold">Generating your order receipt...</p>
-          <p className="text-xs text-muted-foreground mt-1">Retrieving verified dining records...</p>
-        </div>
+        <PageLoader
+          fullScreen={false}
+          title="Loading your order receipt…"
+          subtitle="Retrieving verified order & payment details"
+        />
       </CustomerShell>
     );
   }
@@ -613,6 +612,43 @@ export default function OrderDetailPage() {
                   </p>
                 </div>
               </div>
+            </div>
+
+            {/* Extra Order Status & Verified Payment Details */}
+            <div className="mt-3 border-t border-[#E6DAC5] pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div className="flex items-center justify-between sm:block">
+                <span className="font-bold uppercase tracking-wider text-[#7A6C5D]">KITCHEN STATUS: </span>
+                <span className="font-bold capitalize text-[#1A1613]">{order.kitchenStage}</span>
+              </div>
+              {order.paymentDetails?.capturedAt && (
+                <div className="flex items-center justify-between sm:block">
+                  <span className="font-bold uppercase tracking-wider text-[#7A6C5D]">PAID AT: </span>
+                  <span className="font-bold text-[#1A1613]">{order.paymentDetails.capturedAt}</span>
+                </div>
+              )}
+              {order.paymentDetails?.vpa && (
+                <div className="flex items-center justify-between sm:block">
+                  <span className="font-bold uppercase tracking-wider text-[#7A6C5D]">UPI VPA: </span>
+                  <span className="font-mono font-semibold text-[#1A1613]">{order.paymentDetails.vpa}</span>
+                </div>
+              )}
+              {order.paymentDetails?.utr && (
+                <div className="flex items-center justify-between sm:block">
+                  <span className="font-bold uppercase tracking-wider text-[#7A6C5D]">UTR / RRN: </span>
+                  <span className="font-mono font-bold text-[#1A1613]">{order.paymentDetails.utr}</span>
+                </div>
+              )}
+              {order.paymentDetails?.providerPaymentId && (
+                <div className="flex items-center justify-between sm:col-span-2">
+                  <span className="font-bold uppercase tracking-wider text-[#7A6C5D]">PAYMENT ID: </span>
+                  <span className="font-mono text-[#1A1613]">{order.paymentDetails.providerPaymentId}</span>
+                </div>
+              )}
+              {order.paymentDetails?.failureReason && order.paymentStatus !== "paid" && (
+                <div className="sm:col-span-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-red-700">
+                  {order.paymentDetails.failureReason}
+                </div>
+              )}
             </div>
           </div>
 
