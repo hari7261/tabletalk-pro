@@ -1,13 +1,12 @@
 "use client";
 
-import { StaffMenu, useStaff } from "@/components/Access";
+import { useStaff } from "@/components/Access";
+import { AdminNavbar } from "@/components/AdminNavbar";
 import { TableRowsSkeleton } from "@/components/ui/PageLoader";
 import { inr } from "@/lib/menu-data";
 import { db } from "@/lib/venue";
-import Link from "next/link";
 import {
   AlertCircle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   Clock,
@@ -219,36 +218,28 @@ export default function AdminPaymentsPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin"
-              aria-label="Back to Admin"
-              className="press grid size-10 place-items-center rounded-full border border-border bg-card hover:bg-surface"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">Payments &amp; UTR</h1>
-              <p className="text-sm text-muted-foreground">
-                {staff.name} · Razorpay UPI transactions, UTR/RRN &amp; VPA records
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <StaffMenu />
-            <button
-              type="button"
-              onClick={loadPayments}
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50"
-            >
-              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-            </button>
-          </div>
-        </header>
+    <div className="min-h-screen bg-background">
+      <AdminNavbar
+        title="Payments & UTR"
+        subtitle="Razorpay UPI, UTR/RRN & VPA"
+        actions={
+          <button
+            type="button"
+            onClick={loadPayments}
+            className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:border-primary/50"
+          >
+            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        }
+      />
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Payments &amp; UTR</h1>
+          <p className="text-sm text-muted-foreground">
+            Razorpay UPI transactions, ordered items, UTR/RRN &amp; VPA records
+          </p>
+        </div>
 
         <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="surface-card p-4">
@@ -357,15 +348,6 @@ export default function AdminPaymentsPage() {
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <StatusBadge status={r.status} />
-                          <div className="mt-1 text-[10px] font-semibold uppercase text-muted-foreground">
-                            {r.method}
-                          </div>
-                          {(r.failureCode || r.failureReason) && r.status !== "paid" && (
-                            <p className="mt-1 max-w-[180px] text-[11px] text-destructive">
-                              {r.failureCode ? `[${r.failureCode}] ` : ""}
-                              {r.failureReason}
-                            </p>
-                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <CopyableCode
@@ -438,8 +420,8 @@ export default function AdminPaymentsPage() {
             </div>
           )}
         </section>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 

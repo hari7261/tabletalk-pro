@@ -1,5 +1,6 @@
 "use client";
-import {StaffMenu,useStaff} from "@/components/Access";
+import {useStaff} from "@/components/Access";
+import { AdminNavbar } from "@/components/AdminNavbar";
 
 import Link from "next/link";
 import {
@@ -73,47 +74,13 @@ export default function AdminPage() {
   const totalBookingsToday = tableList.reduce((acc, t) => acc + (t.todayBookings || 0), 0);
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            
-            <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">{staff.name}</h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <StaffMenu/>
-            {staff.kitchen && (<Link
-              href="/kds"
-              className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-background hover:opacity-90 transition-opacity"
-            >
-              <ChefHat className="size-4" /> Kitchen display
-            </Link>)}
-            <Link
-              href="/admin/payments"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <CreditCard className="size-4 text-primary" /> Payments
-            </Link>
-            <Link
-              href="/admin/tables"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <LayoutGrid className="size-4" /> Tables
-            </Link>
-            <Link
-              href="/admin/stock"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <Package className="size-4 text-primary" /> Stock
-            </Link>
-            {staff.feedback && (<Link
-              href="/admin/feedback"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
-            </Link>)}
-          </div>
-        </header>
+    <div className="min-h-screen bg-background">
+      <AdminNavbar title="Dashboard" subtitle="Live overview & analytics" />
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Restaurant Overview</h1>
+          <p className="text-sm text-muted-foreground">Today&apos;s revenue, live tables, and kitchen queue</p>
+        </div>
 
         <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Kpi
@@ -243,8 +210,8 @@ export default function AdminPage() {
             </div>
           </section>
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 

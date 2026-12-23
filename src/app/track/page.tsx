@@ -336,55 +336,85 @@ function TrackContent() {
           Order #{orderId.replace("#","").slice(0,8).toUpperCase()}
         </p>
         <h1 className="mt-1 text-2xl font-bold">
-          {isServed ? "Served — Enjoy your meal! 🎉" : "Your food is on its way"}
+          {order.paymentStatus !== "paid"
+            ? "Awaiting payment"
+            : isServed
+              ? "Served — Enjoy your meal! 🎉"
+              : "Your food is on its way"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Table {tableNumber} · {restaurant.name || "our restaurant"} · Live updates from kitchen
+          Table {tableNumber} · {restaurant.name || "our restaurant"} ·{" "}
+          {order.paymentStatus !== "paid"
+            ? "Not sent to kitchen yet"
+            : "Live updates from kitchen"}
         </p>
 
-        {/* ── Progress bar ── */}
-        <div className="surface-card mt-6 p-5">
-          <div className="h-2 overflow-hidden rounded-full bg-surface">
-            <div
-              className="h-full rounded-full gradient-warm transition-all duration-700 ease-out"
-              style={{ width: `${Math.max(progress, 6)}%` }}
-            />
+        {order.paymentStatus !== "paid" ? (
+          <div className="surface-card mt-6 space-y-4 p-5">
+            <p className="text-sm font-semibold">Payment not completed yet</p>
+            <p className="text-xs text-muted-foreground">
+              Your order will be sent to the kitchen as soon as your UPI payment is confirmed.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/orders/${encodeURIComponent(orderId)}`}
+                className="press rounded-full bg-primary px-5 py-2.5 text-xs font-semibold text-primary-foreground"
+              >
+                Check Payment Status
+              </Link>
+              <Link
+                href="/menu"
+                className="press rounded-full border border-border bg-card px-5 py-2.5 text-xs font-semibold"
+              >
+                Back to Menu
+              </Link>
+            </div>
           </div>
+        ) : (
+          /* ── Progress bar ── */
+          <div className="surface-card mt-6 p-5">
+            <div className="h-2 overflow-hidden rounded-full bg-surface">
+              <div
+                className="h-full rounded-full gradient-warm transition-all duration-700 ease-out"
+                style={{ width: `${Math.max(progress, 6)}%` }}
+              />
+            </div>
 
-          {/* ── Stage timeline ── */}
-          <ol className="mt-6 space-y-5">
-            {stages.map((s, i) => {
-              const done = i <= step;
-              const active = i === step;
-              return (
-                <li key={s.key} className="flex items-start gap-4">
-                  <span
-                    className={`grid size-10 shrink-0 place-items-center rounded-2xl transition-all duration-300 ${done ? "gradient-warm text-primary-foreground shadow-warm" : "bg-surface text-muted-foreground"
-                      } ${active ? "scale-110" : ""}`}
-                  >
-                    <s.icon className="size-5" />
-                  </span>
-                  <div className="pt-1">
-                    <p className={`text-sm font-semibold ${done ? "" : "text-muted-foreground"}`}>{s.label}</p>
-                    <p className="text-xs text-muted-foreground">{s.detail}</p>
-                  </div>
-                  {active && !isServed && (
-                    <span className="ml-auto flex items-center gap-1.5 self-center rounded-full bg-surface-warm px-3 py-1 text-[11px] font-semibold text-primary">
-                      <span className="relative flex size-2">
-                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
-                        <span className="relative inline-flex size-2 rounded-full bg-primary" />
-                      </span>
-                      Live
+            {/* ── Stage timeline ── */}
+            <ol className="mt-6 space-y-5">
+              {stages.map((s, i) => {
+                const done = i <= step;
+                const active = i === step;
+                return (
+                  <li key={s.key} className="flex items-start gap-4">
+                    <span
+                      className={`grid size-10 shrink-0 place-items-center rounded-2xl transition-all duration-300 ${done ? "gradient-warm text-primary-foreground shadow-warm" : "bg-surface text-muted-foreground"
+                        } ${active ? "scale-110" : ""}`}
+                    >
+                      <s.icon className="size-5" />
                     </span>
-                  )}
-                  {((done && i < step) || (active && isServed)) && (
-                    <Check className="ml-auto size-4 shrink-0 self-center text-success" />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+                    <div className="pt-1">
+                      <p className={`text-sm font-semibold ${done ? "" : "text-muted-foreground"}`}>{s.label}</p>
+                      <p className="text-xs text-muted-foreground">{s.detail}</p>
+                    </div>
+                    {active && !isServed && (
+                      <span className="ml-auto flex items-center gap-1.5 self-center rounded-full bg-surface-warm px-3 py-1 text-[11px] font-semibold text-primary">
+                        <span className="relative flex size-2">
+                          <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+                          <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                        </span>
+                        Live
+                      </span>
+                    )}
+                    {((done && i < step) || (active && isServed)) && (
+                      <Check className="ml-auto size-4 shrink-0 self-center text-success" />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
 
         {/* ── CONDITIONAL FEEDBACK SECTION (APPEARS ONLY AFTER SERVED) ── */}
         {isServed && (

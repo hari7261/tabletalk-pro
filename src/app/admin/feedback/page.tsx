@@ -1,5 +1,6 @@
 "use client";
-import {StaffMenu,useStaff} from "@/components/Access";
+import { useStaff } from "@/components/Access";
+import { AdminNavbar } from "@/components/AdminNavbar";
 
 import Link from "next/link";
 import {
@@ -39,7 +40,7 @@ type StarFilter = "all" | "5" | "4" | "3" | "low";
 type SortOption = "newest" | "highest" | "lowest";
 
 export default function AdminFeedbackPage() {
-  const staff=useStaff();
+  const staff = useStaff();
   const [feedbacks, setFeedbacks] = useState<AdminFeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -238,70 +239,42 @@ export default function AdminFeedbackPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* Top Header */}
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-6">
-          <div className="flex items-center gap-3">
-            {staff.admin && (<Link
-              href="/admin"
-              className="press grid size-10 place-items-center rounded-2xl border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
-              title="Back to Admin Dashboard"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>)}
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                  Restaurant OS · Admin
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Sync
-                </span>
-              </div>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight">
-                Guest Feedback & Reviews
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StaffMenu/>
+    <div className="min-h-screen bg-background">
+      <AdminNavbar
+        title="Guest Feedback"
+        subtitle="Reviews & ratings"
+        actions={
+          <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={() => loadFeedbacks(true)}
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
+              className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold hover:border-primary/50"
               title="Refresh reviews"
             >
-              <RefreshCw className="size-4" /> Refresh
+              <RefreshCw className="size-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
             </button>
             <button
+              type="button"
               onClick={handleExportCSV}
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
+              className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold hover:border-primary/50"
               title="Export to CSV"
             >
-              <Download className="size-4" /> Export CSV
+              <Download className="size-3.5" />
+              <span className="hidden sm:inline">Export</span>
             </button>
-            <Link
-              href="/admin/tables"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <LayoutGrid className="size-4" /> Tables
-            </Link>
-            <Link
-              href="/admin/stock"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-xs sm:text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <Package className="size-4" /> Stock
-            </Link>
-            {staff.kitchen && (<Link
-              href="/kds"
-              className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-xs sm:text-sm font-semibold text-background hover:opacity-90 transition-opacity"
-            >
-              <ChefHat className="size-4" /> Kitchen
-            </Link>)}
           </div>
-        </header>
+        }
+      />
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Guest Feedback &amp; Reviews
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Live diner ratings, food quality, and service feedback
+          </p>
+        </div>
 
         {/* Analytics & Overview Cards */}
         <section className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -663,8 +636,8 @@ export default function AdminFeedbackPage() {
             ))}
           </div>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
