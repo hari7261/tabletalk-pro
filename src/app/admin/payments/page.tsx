@@ -3,6 +3,19 @@
 import { useStaff } from "@/components/Access";
 import { AdminNavbar } from "@/components/AdminNavbar";
 import { TableRowsSkeleton } from "@/components/ui/PageLoader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { inr } from "@/lib/menu-data";
 import { db } from "@/lib/venue";
 import {
@@ -34,8 +47,6 @@ type PaymentRow = {
   vpa: string | null;
   providerOrderId: string;
   providerPaymentId: string | null;
-  failureCode: string | null;
-  failureReason: string | null;
   createdAt: string;
   capturedAt: string | null;
 };
@@ -67,8 +78,6 @@ export default function AdminPaymentsPage() {
           vpa,
           provider_order_id,
           provider_payment_id,
-          failure_code,
-          failure_reason,
           metadata,
           created_at,
           captured_at,
@@ -120,8 +129,6 @@ export default function AdminPaymentsPage() {
           vpa: p.vpa || meta.vpa || null,
           providerOrderId: p.provider_order_id || "—",
           providerPaymentId: p.provider_payment_id || null,
-          failureCode: p.failure_code || null,
-          failureReason: p.failure_reason || null,
           createdAt: p.created_at,
           capturedAt: p.captured_at || null,
         };
@@ -145,6 +152,7 @@ export default function AdminPaymentsPage() {
     const failed = rows.filter((r) => r.status === "failed");
     const collected = paid.reduce((sum, r) => sum + r.amountInr, 0);
     return {
+      totalCount: rows.length,
       collected,
       paidCount: paid.length,
       pendingCount: pending.length,
@@ -207,7 +215,7 @@ export default function AdminPaymentsPage() {
       } else {
         toast.info(
           data.status === "failed"
-            ? data.reason || "Razorpay reports payment failed."
+            ? "Razorpay reports this attempt failed."
             : "Payment is still pending on Razorpay.",
         );
       }
@@ -221,19 +229,21 @@ export default function AdminPaymentsPage() {
     <div className="min-h-screen bg-background">
       <AdminNavbar
         title="Payments & UTR"
-        subtitle="Razorpay UPI, UTR/RRN & VPA"
         actions={
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={loadPayments}
-            className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:border-primary/50"
+            className="h-8 gap-1.5"
           >
             <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
-          </button>
+          </Button>
         }
       />
-      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 lg:px-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Payments &amp; UTR</h1>
           <p className="text-sm text-muted-foreground">
@@ -241,185 +251,213 @@ export default function AdminPaymentsPage() {
           </p>
         </div>
 
-        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="surface-card p-4">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <IndianRupee className="size-4 text-primary" /> Collected
-            </p>
-            <p className="mt-1 text-2xl font-bold">{inr(stats.collected)}</p>
-          </div>
-          <div className="surface-card p-4">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <CheckCircle2 className="size-4 text-emerald-600" /> Paid
-            </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-600">{stats.paidCount}</p>
-          </div>
-          <div className="surface-card p-4">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Clock className="size-4 text-amber-600" /> Pending
-            </p>
-            <p className="mt-1 text-2xl font-bold text-amber-600">{stats.pendingCount}</p>
-          </div>
-          <div className="surface-card p-4">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <AlertCircle className="size-4 text-destructive" /> Failed
-            </p>
-            <p className="mt-1 text-2xl font-bold text-destructive">{stats.failedCount}</p>
-          </div>
-        </section>
+        {/* KPI Summary Cards */}
+        <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">Collected</CardDescription>
+              <IndianRupee className="size-4 text-primary" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums">{inr(stats.collected)}</div>
+            </CardContent>
+          </Card>
 
-        <section className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 sm:w-96">
-            <Search className="size-4 text-muted-foreground" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search UTR, VPA, Order #, pay_id, email..."
-              className="w-full bg-transparent text-sm outline-none"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {(["all", "paid", "pending", "failed"] as FilterTab[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTab(t)}
-                className={`press rounded-full px-4 py-2 text-xs font-semibold capitalize transition-colors ${
-                  tab === t
-                    ? "bg-primary text-primary-foreground"
-                    : "border border-border bg-card text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6">
-          {loading ? (
-            <TableRowsSkeleton rows={6} />
-          ) : filtered.length === 0 ? (
-            <div className="surface-card p-8 text-center">
-              <CreditCard className="mx-auto size-8 text-muted-foreground" />
-              <p className="mt-3 text-sm font-semibold">No matching payment records</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Completed, pending, and failed Razorpay transactions will appear here.
-              </p>
-            </div>
-          ) : (
-            <div className="surface-card overflow-hidden rounded-3xl">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[920px] text-left text-sm">
-                  <thead className="border-b border-border bg-surface-warm text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3.5">Order &amp; Table</th>
-                      <th className="px-4 py-3.5">Customer</th>
-                      <th className="px-4 py-3.5">Amount</th>
-                      <th className="px-4 py-3.5">Status</th>
-                      <th className="px-4 py-3.5">UTR / RRN</th>
-                      <th className="px-4 py-3.5">UPI VPA</th>
-                      <th className="px-4 py-3.5">Razorpay IDs</th>
-                      <th className="px-4 py-3.5">Paid / Created</th>
-                      <th className="px-4 py-3.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filtered.map((r) => (
-                      <tr key={r.id} className="transition-colors hover:bg-surface/60">
-                        <td className="px-4 py-3.5 align-top">
-                          <div className="font-bold text-foreground">#{r.shortCode}</div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            Table {r.tableNumber}
-                          </div>
-                          <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-muted-foreground">
-                            {r.itemsSummary}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <div className="font-medium text-foreground">{r.customerName}</div>
-                          <div className="mt-0.5 max-w-[180px] truncate text-xs text-muted-foreground">
-                            {r.customerEmail}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top font-bold text-foreground">
-                          {inr(r.amountInr)}
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <StatusBadge status={r.status} />
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <CopyableCode
-                            value={r.utr}
-                            copied={copiedId === `${r.id}:utr`}
-                            onCopy={() => r.utr && copyText(`${r.id}:utr`, r.utr, "UTR")}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <CopyableCode
-                            value={r.vpa}
-                            copied={copiedId === `${r.id}:vpa`}
-                            onCopy={() => r.vpa && copyText(`${r.id}:vpa`, r.vpa, "VPA")}
-                          />
-                        </td>
-                        <td className="px-4 py-3.5 align-top">
-                          <CopyableCode
-                            value={r.providerPaymentId}
-                            copied={copiedId === `${r.id}:pay`}
-                            onCopy={() =>
-                              r.providerPaymentId &&
-                              copyText(`${r.id}:pay`, r.providerPaymentId, "Payment ID")
-                            }
-                          />
-                          <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                            {r.providerOrderId}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top text-xs text-muted-foreground">
-                          <div>
-                            {new Date(r.capturedAt || r.createdAt).toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </div>
-                          <div>
-                            {new Date(r.capturedAt || r.createdAt).toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 align-top text-right">
-                          {r.status !== "paid" ? (
-                            <button
-                              type="button"
-                              disabled={syncingOrderId === r.orderId}
-                              onClick={() => syncWithRazorpay(r.orderId)}
-                              className="press inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold hover:border-primary/50 disabled:opacity-60"
-                            >
-                              <RefreshCw
-                                className={`size-3.5 ${
-                                  syncingOrderId === r.orderId ? "animate-spin" : ""
-                                }`}
-                              />
-                              {syncingOrderId === r.orderId ? "Syncing…" : "Sync"}
-                            </button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600">
-                              <CheckCircle2 className="size-3.5" /> Settled
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">Paid</CardDescription>
+              <CheckCircle2 className="size-4 text-emerald-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-emerald-600">
+                {stats.paidCount}
               </div>
-            </div>
-          )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">Pending</CardDescription>
+              <Clock className="size-4 text-amber-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-amber-600">
+                {stats.pendingCount}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">Failed</CardDescription>
+              <AlertCircle className="size-4 text-destructive" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold tabular-nums text-destructive">
+                {stats.failedCount}
+              </div>
+            </CardContent>
+          </Card>
         </section>
+
+        {/* Transactions Card */}
+        <Card>
+          <CardHeader className="gap-4 border-b border-border/60 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">Transactions</CardTitle>
+              <CardDescription>
+                Showing {filtered.length} of {stats.totalCount} payment records
+              </CardDescription>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search UTR, VPA, item, order #..."
+                  className="pl-9"
+                />
+              </div>
+
+              <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)}>
+                <TabsList>
+                  <TabsTrigger value="all">All ({stats.totalCount})</TabsTrigger>
+                  <TabsTrigger value="paid">Paid ({stats.paidCount})</TabsTrigger>
+                  <TabsTrigger value="pending">Pending ({stats.pendingCount})</TabsTrigger>
+                  <TabsTrigger value="failed">Failed ({stats.failedCount})</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            {loading ? (
+              <div className="p-4">
+                <TableRowsSkeleton rows={6} />
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-14 text-center">
+                <CreditCard className="size-8 text-muted-foreground" />
+                <p className="mt-3 text-sm font-semibold">No matching payment records</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Completed, pending, and failed Razorpay transactions will appear here.
+                </p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead>Order &amp; Items</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>UTR / RRN</TableHead>
+                    <TableHead>UPI VPA</TableHead>
+                    <TableHead>Razorpay IDs</TableHead>
+                    <TableHead>Paid / Created</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="align-top">
+                        <div className="font-semibold text-foreground">
+                          #{r.shortCode}{" "}
+                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                            · Table {r.tableNumber}
+                          </span>
+                        </div>
+                        <div className="mt-1 max-w-[210px] text-xs text-muted-foreground">
+                          {r.itemsSummary}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <div className="font-medium text-foreground">{r.customerName}</div>
+                        <div className="max-w-[180px] truncate text-xs text-muted-foreground">
+                          {r.customerEmail}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top font-semibold tabular-nums">
+                        {inr(r.amountInr)}
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <StatusBadge status={r.status} />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <CopyableCode
+                          value={r.utr}
+                          copied={copiedId === `${r.id}:utr`}
+                          onCopy={() => r.utr && copyText(`${r.id}:utr`, r.utr, "UTR")}
+                        />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <CopyableCode
+                          value={r.vpa}
+                          copied={copiedId === `${r.id}:vpa`}
+                          onCopy={() => r.vpa && copyText(`${r.id}:vpa`, r.vpa, "VPA")}
+                        />
+                      </TableCell>
+                      <TableCell className="align-top">
+                        <CopyableCode
+                          value={r.providerPaymentId}
+                          copied={copiedId === `${r.id}:pay`}
+                          onCopy={() =>
+                            r.providerPaymentId &&
+                            copyText(`${r.id}:pay`, r.providerPaymentId, "Payment ID")
+                          }
+                        />
+                        <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                          {r.providerOrderId}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top text-xs text-muted-foreground">
+                        <div className="font-medium text-foreground">
+                          {new Date(r.capturedAt || r.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </div>
+                        <div>
+                          {new Date(r.capturedAt || r.createdAt).toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </TableCell>
+                      <TableCell className="align-top text-right">
+                        {r.status !== "paid" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={syncingOrderId === r.orderId}
+                            onClick={() => syncWithRazorpay(r.orderId)}
+                            className="h-8 gap-1.5 text-xs"
+                          >
+                            <RefreshCw
+                              className={`size-3.5 ${
+                                syncingOrderId === r.orderId ? "animate-spin" : ""
+                              }`}
+                            />
+                            {syncingOrderId === r.orderId ? "Syncing…" : "Sync"}
+                          </Button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                            <CheckCircle2 className="size-3.5" /> Settled
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
       </main>
     </div>
   );
@@ -429,22 +467,31 @@ function StatusBadge({ status }: { status: string }) {
   const s = status.toLowerCase();
   if (s === "paid") {
     return (
-      <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-700">
+      <Badge
+        variant="outline"
+        className="border-emerald-200 bg-emerald-50 font-semibold text-emerald-700"
+      >
         Paid
-      </span>
+      </Badge>
     );
   }
   if (s === "failed") {
     return (
-      <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-red-700">
+      <Badge
+        variant="outline"
+        className="border-red-200 bg-red-50 font-semibold text-red-700"
+      >
         Failed
-      </span>
+      </Badge>
     );
   }
   return (
-    <span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-800">
+    <Badge
+      variant="outline"
+      className="border-amber-200 bg-amber-50 font-semibold capitalize text-amber-800"
+    >
       {status}
-    </span>
+    </Badge>
   );
 }
 
@@ -459,12 +506,12 @@ function CopyableCode({
 }) {
   if (!value) return <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <div className="inline-flex max-w-[170px] items-center gap-1.5 rounded-lg bg-surface px-2 py-1">
-      <span className="truncate font-mono text-xs font-semibold text-foreground">{value}</span>
+    <div className="inline-flex max-w-[175px] items-center gap-1.5 rounded-md border border-border/60 bg-muted/40 px-2 py-1">
+      <span className="truncate font-mono text-xs font-medium text-foreground">{value}</span>
       <button
         type="button"
         onClick={onCopy}
-        className="shrink-0 text-muted-foreground hover:text-primary"
+        className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
         aria-label={`Copy ${value}`}
       >
         {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
