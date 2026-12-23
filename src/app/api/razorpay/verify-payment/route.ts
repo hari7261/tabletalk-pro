@@ -2,8 +2,21 @@ import { matches, capture, orderContext } from "../server";
 export async function POST(req: Request) {
   try {
     const { db, o, body, headers, secret } = await orderContext(req, true);
-    const { data } = await db.from("payments").select("provider_order_id").eq("order_id", o.id).single();
+    const { data } = await db
+      .from("payments")
+      .select("provider_order_id,provider_payment_id,status")
+      .eq("order_id", o.id)
+      .single();
     const id = body.paymentId;
+    if (o.payment_status === "paid" && data?.status === "paid") {
+      if (data.provider_payment_id === id) {
+        return Response.json({ success: true, alreadyPaid: true });
+      }
+      return Response.json(
+        { error: "This order is already paid with another transaction." },
+        { status: 409 },
+      );
+    }
     if (
       !data ||
       typeof id !== "string" ||
