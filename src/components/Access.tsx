@@ -82,7 +82,7 @@ export function StaffMenu() {
   return (
     <Sheet>
       <SheetTrigger
-        className="inline-flex size-10 items-center justify-center rounded-full border bg-card"
+        className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-background text-foreground transition-colors hover:bg-muted"
         aria-label="Staff menu"
       >
         <Menu size={18} />
