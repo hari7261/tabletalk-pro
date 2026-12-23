@@ -128,6 +128,11 @@ export async function POST(req: Request) {
           { status: 502 },
         );
       }
+      const { data: custProfile } = await db
+        .from("customer_profiles")
+        .select("name,email")
+        .eq("id", o.customer_id)
+        .maybeSingle();
       const { error } = await db.from("payments").insert({
         order_id: o.id,
         restaurant_id: o.restaurant_id,
@@ -137,7 +142,13 @@ export async function POST(req: Request) {
         provider: "razorpay",
         provider_order_id: intent.id,
         status: "created",
-        metadata: { checkout: "v2", method: "upi" },
+        metadata: {
+          checkout: "v2",
+          method: "upi",
+          customer_name: custProfile?.name || null,
+          customer_email: custProfile?.email || null,
+          table_number: o.table_number || null,
+        },
       });
       if (error && error.code !== "23505") {
         return Response.json(

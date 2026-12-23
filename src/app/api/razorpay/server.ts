@@ -105,11 +105,21 @@ export async function capture(p: any, event: string | null, signature?: string |
 
   const details = extractPaymentDetails(p);
   try {
+    const { data: existingPay } = await db
+      .from("payments")
+      .select("metadata")
+      .eq("provider", "razorpay")
+      .eq("provider_order_id", p.order_id)
+      .maybeSingle();
+    const prevMeta =
+      existingPay?.metadata && typeof existingPay.metadata === "object"
+        ? existingPay.metadata
+        : {};
     const patch: Record<string, any> = {
       payment_method: details.method,
       utr: details.utr,
       vpa: details.vpa,
-      metadata: details.metadata,
+      metadata: { ...prevMeta, ...details.metadata },
     };
     if (signature) patch.provider_signature = signature;
     await db

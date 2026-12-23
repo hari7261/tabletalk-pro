@@ -27,6 +27,7 @@ type PaymentRow = {
   tableNumber: string;
   customerName: string;
   customerEmail: string;
+  itemsSummary: string;
   amountInr: number;
   status: string;
   method: string;
@@ -77,7 +78,8 @@ export default function AdminPaymentsPage() {
             short_code,
             table_number,
             grand_total,
-            customer_profiles ( name, email )
+            customer_profiles ( name, email ),
+            order_items ( item_title, quantity )
           )
         `,
         )
@@ -94,6 +96,10 @@ export default function AdminPaymentsPage() {
         const order = p.orders || {};
         const cust = order.customer_profiles || {};
         const meta = p.metadata || {};
+        const orderItems: any[] = Array.isArray(order.order_items) ? order.order_items : [];
+        const itemsSummary = orderItems
+          .map((i) => `${i.item_title} ×${i.quantity}`)
+          .join(", ");
         const paise = Number(p.amount || 0);
         const amountInr =
           order.grand_total !== undefined && order.grand_total !== null
@@ -104,9 +110,10 @@ export default function AdminPaymentsPage() {
           id: p.id,
           orderId: p.order_id,
           shortCode: (order.short_code || p.order_id?.slice(0, 8) || "").toUpperCase(),
-          tableNumber: order.table_number || "—",
-          customerName: cust.name || "Guest",
-          customerEmail: cust.email || meta.email || "—",
+          tableNumber: order.table_number || meta.table_number || "—",
+          customerName: cust.name || meta.customer_name || "Guest",
+          customerEmail: cust.email || meta.customer_email || meta.email || "—",
+          itemsSummary: itemsSummary || "—",
           amountInr,
           status: p.status || "created",
           method: p.payment_method || meta.method || "upi",
@@ -156,6 +163,7 @@ export default function AdminPaymentsPage() {
       if (!q) return true;
       return (
         r.shortCode.toLowerCase().includes(q) ||
+        r.itemsSummary.toLowerCase().includes(q) ||
         (r.utr || "").toLowerCase().includes(q) ||
         (r.vpa || "").toLowerCase().includes(q) ||
         (r.providerPaymentId || "").toLowerCase().includes(q) ||
@@ -333,6 +341,9 @@ export default function AdminPaymentsPage() {
                           <div className="font-bold text-foreground">#{r.shortCode}</div>
                           <div className="mt-0.5 text-xs text-muted-foreground">
                             Table {r.tableNumber}
+                          </div>
+                          <div className="mt-1 max-w-[200px] text-[11px] leading-snug text-muted-foreground">
+                            {r.itemsSummary}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-top">
