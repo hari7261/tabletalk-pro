@@ -1,5 +1,6 @@
 "use client";
-import {StaffMenu,useStaff} from "@/components/Access";
+import { useStaff } from "@/components/Access";
+import { AdminNavbar } from "@/components/AdminNavbar";
 
 import Link from "next/link";
 import {
@@ -310,53 +311,28 @@ export default function StockManagementPage() {
   const outOfStockCount = items.filter((i) => i.isAvailable === false).length;
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* Top Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            {staff.admin && (<Link
-              href="/admin"
-              aria-label="Back to Admin"
-              className="press grid size-10 place-items-center rounded-full bg-card border border-border hover:bg-surface transition-colors"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>)}
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-tight">Stock & Menu Items</h1>
-                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                  {items.length} items
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Manage stock availability, pricing, and restaurant dishes
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StaffMenu/>
-            <Link
-              href="/admin/tables"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <LayoutGrid className="size-4" /> Tables
-            </Link>
-            {staff.feedback && (<Link
-              href="/admin/feedback"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
-            </Link>)}
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="press inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:opacity-95 transition-opacity"
-            >
-              <Plus className="size-4" /> Add New Item
-            </button>
-          </div>
+    <div className="min-h-screen bg-background">
+      <AdminNavbar
+        title="Stock & Menu"
+        subtitle={`${items.length} items`}
+        actions={
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="press inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-[var(--shadow-soft)] hover:opacity-95"
+          >
+            <Plus className="size-3.5" />
+            <span className="hidden sm:inline">Add New Item</span>
+            <span className="sm:hidden">Add</span>
+          </button>
+        }
+      />
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Stock &amp; Menu Items</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage stock availability, pricing, and restaurant dishes
+          </p>
         </div>
 
         {/* Inventory Summary Cards */}
@@ -1047,8 +1023,8 @@ export default function StockManagementPage() {
             </div>
           </div>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 

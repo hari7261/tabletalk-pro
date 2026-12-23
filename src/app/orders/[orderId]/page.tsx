@@ -13,6 +13,7 @@ import {
   Share2,
   Clock,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ import jsPDF from "jspdf";
 
 import { CustomerShell } from "@/components/food/CustomerShell";
 import { useAuth } from "@/lib/auth-store";
+import { db } from "@/lib/venue";
 import { inr } from "@/lib/menu-data";
 import {
   fetchOrderReceipt,
@@ -165,6 +167,7 @@ export default function OrderDetailPage() {
   const [restaurant, setRestaurant] = useState<RestaurantInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [syncingPayment, setSyncingPayment] = useState(false);
 
   // Review state
   const [rating, setRating] = useState(5);
@@ -340,6 +343,42 @@ export default function OrderDetailPage() {
     );
   }
 
+  const handleSyncPayment = async () => {
+    if (!order) return;
+    setSyncingPayment(true);
+    try {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      const res = await fetch("/api/razorpay/sync-order", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session?.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: order.rawId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.paid) {
+        toast.success("Payment confirmed!", {
+          description: data.utr ? `UTR: ${data.utr}` : "Your tax invoice is now ready.",
+        });
+        const refreshed = await fetchOrderReceipt(order.rawId);
+        if (refreshed) setOrder(refreshed);
+      } else {
+        toast.info(
+          data?.status === "failed"
+            ? "This payment was not completed. Please place a fresh order from the menu."
+            : "Payment is still pending. If money was debited, check again in a few seconds.",
+        );
+      }
+    } catch {
+      toast.error("Could not check payment status right now.");
+    } finally {
+      setSyncingPayment(false);
+    }
+  };
+
   if (!order) {
     return (
       <CustomerShell>
@@ -364,6 +403,99 @@ export default function OrderDetailPage() {
             >
               Back to Menu
             </Link>
+          </div>
+        </div>
+      </CustomerShell>
+    );
+  }
+
+  if (order.paymentStatus !== "paid") {
+    const isFailed = order.paymentDetails?.status === "failed" || order.paymentStatus === "failed";
+    return (
+      <CustomerShell>
+        <div className="mx-auto max-w-lg px-4 pb-28 pt-6">
+          <header className="flex items-center gap-3 pb-4">
+            <Link
+              href="/orders"
+              aria-label="Back to orders"
+              className="press grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card hover:bg-surface"
+            >
+              <ChevronLeft className="size-5" />
+            </Link>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">Order Summary</h1>
+              <p className="text-xs text-muted-foreground">
+                Order {order.id} · Table {order.tableNumber}
+              </p>
+            </div>
+          </header>
+
+          <div className="surface-card space-y-5 rounded-3xl p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Payment Status
+                </p>
+                <p className="mt-1 text-base font-bold capitalize">
+                  {isFailed ? "Payment Failed" : "Payment Pending"}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${
+                  isFailed ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {isFailed ? "Failed" : "Pending"}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-surface-warm p-4 text-xs leading-relaxed text-muted-foreground">
+              <p className="font-semibold text-foreground">
+                Kitchen Status: Awaiting Payment (Not sent to kitchen)
+              </p>
+              <p className="mt-1">
+                A Tax Invoice &amp; Official Receipt is generated only after payment is confirmed.
+              </p>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Items in this order
+              </p>
+              <ul className="divide-y divide-border text-sm">
+                {order.items.map((item, idx) => (
+                  <li key={idx} className="flex items-center justify-between py-2">
+                    <span>
+                      <span className="font-medium">{item.name}</span>{" "}
+                      <span className="text-xs text-muted-foreground">× {item.qty}</span>
+                    </span>
+                    <span className="font-semibold">{inr(item.lineTotal)}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-base font-bold">
+                <span>Total</span>
+                <span>{inr(order.grandTotal)}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+              <button
+                type="button"
+                disabled={syncingPayment}
+                onClick={handleSyncPayment}
+                className="press inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-xs font-semibold text-primary-foreground disabled:opacity-60"
+              >
+                <RefreshCw className={`size-3.5 ${syncingPayment ? "animate-spin" : ""}`} />
+                {syncingPayment ? "Checking Razorpay…" : "Check Payment Status"}
+              </button>
+              <Link
+                href="/menu"
+                className="press inline-flex flex-1 items-center justify-center rounded-full border border-border bg-card px-5 py-3 text-xs font-semibold hover:bg-surface"
+              >
+                Order Again
+              </Link>
+            </div>
           </div>
         </div>
       </CustomerShell>

@@ -57,7 +57,8 @@ export default function OrderHistoryPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold">{order.id}</span>
                     <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground capitalize">
-                      Table {order.tableNumber} · {order.kitchenStage}
+                      Table {order.tableNumber} ·{" "}
+                      {order.paymentStatus === "paid" ? order.kitchenStage : "awaiting payment"}
                     </span>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">{order.itemsSummary}</p>

@@ -1,5 +1,5 @@
 "use client";
-import {StaffMenu,useStaff} from "@/components/Access";
+import { AdminNavbar } from "@/components/AdminNavbar";
 import { fetchRestaurantInfo } from "@/lib/services/restaurant";
 
 import Link from "next/link";
@@ -11,7 +11,6 @@ import { toast } from "sonner";
 import { fetchRestaurantTables, subscribeToTableUpdates, type RestaurantTableData } from "@/lib/services/tables";
 
 export default function TablesPage() {
-  const staff=useStaff();
   const [tableList, setTableList] = useState<RestaurantTableData[]>([]);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [restaurantSlug, setRestaurantSlug] = useState<string>("");
@@ -43,52 +42,14 @@ export default function TablesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* Top Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            {staff.admin && (<Link
-              href="/admin"
-              aria-label="Back to Admin"
-              className="press grid size-10 place-items-center rounded-full bg-card border border-border hover:bg-surface transition-colors"
-            >
-              <ArrowLeft className="size-5" />
-            </Link>)}
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-tight">Floor & Tables</h1>
-                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
-                  Live
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Manage restaurant tables & view today&apos;s orders
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StaffMenu/>
-            <Link
-              href="/admin/stock"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <Package className="size-4 text-primary" /> Stock & Menu
-            </Link>
-            {staff.feedback && (<Link
-              href="/admin/feedback"
-              className="press inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-primary/50 transition-colors"
-            >
-              <MessageSquareHeart className="size-4 text-rose-500" /> Feedback
-            </Link>)}
-            {staff.kitchen && (<Link
-              href="/kds"
-              className="press inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:opacity-90 transition-opacity"
-            >
-              Kitchen display
-            </Link>)}
-          </div>
+    <div className="min-h-screen bg-background">
+      <AdminNavbar title="Floor & Tables" subtitle="QR codes & seating" />
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Floor &amp; Tables</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage restaurant tables, QR links &amp; view today&apos;s orders
+          </p>
         </div>
 
         {/* Quick Stats Banner */}
@@ -239,8 +200,8 @@ export default function TablesPage() {
             );
           })}
         </div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 
