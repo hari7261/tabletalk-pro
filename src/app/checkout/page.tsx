@@ -57,6 +57,8 @@ function CheckoutContent() {
   const [onlineReady, setOnlineReady] = useState<boolean | null>(null);
   const [missingKeys, setMissingKeys] = useState<string[]>([]);
   const [restaurantOnline, setRestaurantOnline] = useState<boolean>(true);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     const savedTable =
@@ -94,6 +96,46 @@ function CheckoutContent() {
       });
     }
   }, [lines, coupon]);
+
+  const syncPendingOrder = async (orderId: string, silent = false) => {
+    setSyncing(true);
+    try {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      if (!session?.access_token) return false;
+      const res = await fetch("/api/razorpay/sync-order", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + session.access_token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ id: orderId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.paid) {
+        clear();
+        toast.success("Payment confirmed!", {
+          description: data.utr ? `UTR: ${data.utr}` : "Your order has been sent to the kitchen.",
+        });
+        router.push(`/track?orderId=${encodeURIComponent(orderId)}`);
+        return true;
+      }
+      if (!silent) {
+        toast.info(
+          data?.status === "failed"
+            ? data.reason || "Payment was not completed. You can try paying again."
+            : "Payment is still pending. If money was debited, tap Check payment status again in a few seconds.",
+        );
+      }
+      return false;
+    } catch {
+      if (!silent) toast.error("Could not verify payment status right now.");
+      return false;
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const handlePlaceOrder = async (overrideUser?: any) => {
     const activeUser = overrideUser || user;
@@ -149,6 +191,7 @@ function CheckoutContent() {
             ? error.message
             : "Checkout unavailable. Check your table and refresh the menu.",
         );
+      setPendingOrderId(order.id);
       const api = async (path: string, fields = {}) => {
         const {
           data: { session },
@@ -218,7 +261,7 @@ function CheckoutContent() {
             },
             modal: {
               ondismiss: function () {
-                resolve({ success: false, error: "Payment cancelled by user." });
+                resolve({ success: false, error: "Payment cancelled or closed." });
               },
             },
           };
@@ -236,12 +279,29 @@ function CheckoutContent() {
         });
 
         if (!paymentResult.success) {
+          // Even if the UI reported failed/closed, verify with Razorpay in case UPI debited and settled.
+          const recovered = await syncPendingOrder(order.id, true);
+          if (recovered) {
+            sessionStorage.removeItem(key);
+            return;
+          }
           setBusy(false);
-          toast.error("Payment failed", { description: paymentResult.error });
+          toast.error("Payment not completed", {
+            description: `${paymentResult.error || "Check your UPI app."} If money was debited, tap "Check payment status" below.`,
+          });
           return;
         }
 
-        await api("verify-payment", paymentResult);
+        try {
+          await api("verify-payment", paymentResult);
+        } catch (verifyErr) {
+          const recovered = await syncPendingOrder(order.id, true);
+          if (recovered) {
+            sessionStorage.removeItem(key);
+            return;
+          }
+          throw verifyErr;
+        }
       }
       sessionStorage.removeItem(key);
       const orderRes = { formattedId: order.id };
@@ -341,6 +401,17 @@ function CheckoutContent() {
               ? `Verify email & pay ${inr(serverTotal)} via UPI`
               : `Pay ${inr(serverTotal)} via UPI`}
         </button>
+
+        {pendingOrderId && (
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={() => syncPendingOrder(pendingOrderId, false)}
+            className="press mt-3 w-full rounded-full border border-border bg-card py-3.5 text-sm font-semibold text-foreground hover:border-primary/50 disabled:opacity-60"
+          >
+            {syncing ? "Checking with Razorpay..." : "Already paid? Check payment status"}
+          </button>
+        )}
 
         <AuthModal
           isOpen={showAuthModal}

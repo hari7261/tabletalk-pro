@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       if (!capRes.ok) throw Error("Could not capture authorized payment.");
       payment = await capRes.json();
     }
-    await capture(payment, null);
+    await capture(payment, null, body.signature);
     return Response.json({ success: true });
   } catch (err) {
     const message =
