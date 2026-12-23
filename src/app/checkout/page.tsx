@@ -202,7 +202,11 @@ function CheckoutContent() {
           body: JSON.stringify({ id: order.id, ...fields }),
         });
         const result = await res.json();
-        if (!res.ok) throw Error(result.error);
+        if (!res.ok) {
+          const err = new Error(result.error || "Payment request failed") as Error & { alreadyPaid?: boolean };
+          err.alreadyPaid = Boolean(result.alreadyPaid);
+          throw err;
+        }
         return result;
       };
       if (!order.paid) {
@@ -215,7 +219,21 @@ function CheckoutContent() {
           return;
         }
 
-        const rzp = await api("create-order");
+        let rzp: any;
+        try {
+          rzp = await api("create-order");
+        } catch (err: any) {
+          if (err?.alreadyPaid) {
+            sessionStorage.removeItem(key);
+            clear();
+            toast.success("Payment already confirmed!", {
+              description: "Redirecting to your order status...",
+            });
+            router.push(`/track?orderId=${encodeURIComponent(order.id)}`);
+            return;
+          }
+          throw err;
+        }
 
         const paymentResult = await new Promise<{
           success: boolean;
