@@ -18,6 +18,9 @@ export interface KitchenOrderData {
 }
 
 export interface CustomerOrderHistoryItem {
+  photoUrl?: string;
+  historyDay?: string;
+  historyTime?: string;
   id: string;
   rawId: string;
   tableNumber: string;
@@ -334,7 +337,7 @@ export async function updateOrderStage(orderId: string, stage: KitchenStage): Pr
   }
 }
 
-export async function fetchCustomerOrders(customerId?: string): Promise<CustomerOrderHistoryItem[]> {
+export async function fetchCustomerOrders(customerId?: string, reportErrors = false): Promise<CustomerOrderHistoryItem[]> {
   try {
     if(!customerId) return [];
     let query = (supabase.from("orders") as any)
@@ -348,6 +351,7 @@ export async function fetchCustomerOrders(customerId?: string): Promise<Customer
         created_at,
         order_items (
           item_title,
+          menu_items(image_url),
           quantity
         ),
         reviews (
@@ -361,7 +365,8 @@ export async function fetchCustomerOrders(customerId?: string): Promise<Customer
     }
 
     const { data, error } = await query;
-    if (error || !data) return [];
+    if (error) throw error;
+    if (!data) return [];
 
     return (data as any[]).map((o) => {
       const itemsSummary = (o.order_items || [])
@@ -379,7 +384,7 @@ export async function fetchCustomerOrders(customerId?: string): Promise<Customer
       });
 
       return {
-        id: `#${o.id.slice(0, 6).toUpperCase()}`,
+        id: `#${o.id.slice(0, 8).toUpperCase()}`,
         rawId: o.id,
         tableNumber: o.table_number,
         grandTotal: Number(o.grand_total),
@@ -387,11 +392,15 @@ export async function fetchCustomerOrders(customerId?: string): Promise<Customer
         paymentStatus: o.payment_status as PaymentStatus,
         paymentMethod: o.payment_method,
         createdAt: formattedDate,
+        photoUrl: o.order_items?.[0]?.menu_items?.image_url || undefined,
+        historyDay: createdDate.toLocaleDateString("en-IN", {day:"numeric",month:"short",year:"numeric"}),
+        historyTime: createdDate.toLocaleTimeString("en-IN", {hour:"numeric",minute:"2-digit"}),
         itemsSummary: itemsSummary || "Dine-in items",
         hasReviewed,
       };
     });
-  } catch {
+  } catch (error) {
+    if (reportErrors) throw error;
     return [];
   }
 }
@@ -502,4 +511,5 @@ export function subscribeToKitchenQueue(onUpdate: () => void) {
     supabase.removeChannel(channel);
   };
 }
+
 

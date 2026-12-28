@@ -58,6 +58,8 @@ function CheckoutContent() {
   const [missingKeys, setMissingKeys] = useState<string[]>([]);
   const [restaurantOnline, setRestaurantOnline] = useState<boolean>(true);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
+  const attemptKey = useRef("");
+  const submittedBasket = useRef("");
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
@@ -113,8 +115,18 @@ function CheckoutContent() {
         body: JSON.stringify({ id: orderId }),
       });
       const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Error("Payment check unavailable");
+      if (data?.paid || data?.status === "failed") {
+        if (attemptKey.current) sessionStorage.removeItem(attemptKey.current);
+        setPendingOrderId(null);
+      }
+      if (data?.status === "failed") {
+        toast.error("Payment failed", {description:"Your cart is ready for a new order."});
+        return false;
+      }
       if (data?.paid) {
-        clear();
+        const basket = lines.map(({itemId,qty,options})=>({itemId,qty,options}));
+        if (attemptKey.current && submittedBasket.current === JSON.stringify(basket)) clear();
         toast.success("Payment confirmed!", {
           description: data.utr ? `UTR: ${data.utr}` : "Your order has been sent to the kitchen.",
         });
@@ -123,9 +135,7 @@ function CheckoutContent() {
       }
       if (!silent) {
         toast.info(
-          data?.status === "failed"
-            ? data.reason || "Payment was not completed. You can try paying again."
-            : "Payment is still pending. If money was debited, tap Check payment status again in a few seconds.",
+          "Payment is still pending. If money was debited, check again before paying.",
         );
       }
       return false;
@@ -136,6 +146,12 @@ function CheckoutContent() {
       setSyncing(false);
     }
   };
+
+  useEffect(() => {
+    if (!pendingOrderId || busy || syncing) return;
+    const timer = setTimeout(() => void syncPendingOrder(pendingOrderId, true), 15000);
+    return () => clearTimeout(timer);
+  }, [pendingOrderId, busy, syncing]);
 
   const handlePlaceOrder = async (overrideUser?: any) => {
     const activeUser = overrideUser || user;
@@ -151,7 +167,7 @@ function CheckoutContent() {
       toast.error("Select a table or scan a QR code first");
       return;
     }
-    if (clientOrderTokenRef.current) return;
+    if (pendingOrderId || syncing || clientOrderTokenRef.current) return;
     clientOrderTokenRef.current = true;
     setBusy(true);
     try {
@@ -174,7 +190,8 @@ function CheckoutContent() {
       const key =
         "checkout:" +
         JSON.stringify([r, activeUser.id, restaurant.table, basket, coupon, "online", "upi", calc.grandTotal]);
-      const token = sessionStorage.getItem(key) || crypto.randomUUID();
+      const previous = sessionStorage.getItem(key);
+      const token = previous || crypto.randomUUID();
       sessionStorage.setItem(key, token);
       const { data: order, error } = await db.rpc("tt_checkout", {
         r,
@@ -191,6 +208,16 @@ function CheckoutContent() {
             ? error.message
             : "Checkout unavailable. Check your table and refresh the menu.",
         );
+      if (previous && !order.paid) {
+        const {data:existing,error:readError} = await db.from("orders").select("payment_status").eq("id",order.id).single();
+        if (readError) throw Error("Check your order history before paying again.");
+        if (existing?.payment_status === "failed") {
+          sessionStorage.removeItem(key);
+          throw Error("Previous payment failed. Tap Pay to start a new order.");
+        }
+      }
+      attemptKey.current = key;
+      submittedBasket.current = JSON.stringify(basket);
       setPendingOrderId(order.id);
       const api = async (path: string, fields = {}) => {
         const {
@@ -203,6 +230,10 @@ function CheckoutContent() {
         });
         const result = await res.json();
         if (!res.ok) {
+          if (result.status === "failed") {
+            sessionStorage.removeItem(key);
+            setPendingOrderId(null);
+          }
           const err = new Error(result.error || "Payment request failed") as Error & { alreadyPaid?: boolean };
           err.alreadyPaid = Boolean(result.alreadyPaid);
           throw err;
@@ -224,6 +255,7 @@ function CheckoutContent() {
           rzp = await api("create-order");
         } catch (err: any) {
           if (err?.alreadyPaid) {
+            setPendingOrderId(null);
             sessionStorage.removeItem(key);
             clear();
             toast.success("Payment already confirmed!", {
@@ -322,6 +354,7 @@ function CheckoutContent() {
         }
       }
       sessionStorage.removeItem(key);
+      setPendingOrderId(null);
       const orderRes = { formattedId: order.id };
       setBusy(false);
       clear();
@@ -409,12 +442,13 @@ function CheckoutContent() {
 
         <button
           type="button"
-          disabled={busy || count === 0 || !restaurant.table || onlineReady === false}
+          disabled={busy || !!pendingOrderId || syncing || count === 0 || !restaurant.table || onlineReady === false}
           onClick={() => handlePlaceOrder()}
           className="press mt-4 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
         >
           {busy
             ? "Opening Razorpay UPI..."
+            : pendingOrderId ? "Waiting for payment confirmation"
             : !user
               ? `Verify email & pay ${inr(serverTotal)} via UPI`
               : `Pay ${inr(serverTotal)} via UPI`}
@@ -423,7 +457,7 @@ function CheckoutContent() {
         {pendingOrderId && (
           <button
             type="button"
-            disabled={syncing}
+            disabled={syncing || busy}
             onClick={() => syncPendingOrder(pendingOrderId, false)}
             className="press mt-3 w-full rounded-full border border-border bg-card py-3.5 text-sm font-semibold text-foreground hover:border-primary/50 disabled:opacity-60"
           >
@@ -455,3 +489,4 @@ export default function CheckoutPage() {
     </Suspense>
   );
 }
+
