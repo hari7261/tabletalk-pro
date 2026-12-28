@@ -47,7 +47,7 @@ export async function orderContext(req: Request, allowSettled = false) {
   if (
     !o?.tt_request ||
     o.payment_method === "counter" ||
-    (o.payment_status !== "pending" && !(allowSettled && o.payment_status === "paid"))
+    (o.payment_status !== "pending" && !(allowSettled && ["paid","failed"].includes(o.payment_status)))
   )
     throw Error("Invalid checkout");
   const { keyId, secret, headers } = razorpayCredentials();
@@ -157,3 +157,4 @@ export async function recordFailure(
     /* Best-effort failure logging */
   }
 }
+

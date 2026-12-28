@@ -1,4 +1,6 @@
-import { capture, orderContext } from "../server";
+import { expired } from "../policy";
+import { reconcile } from "../reconcile";
+import { orderContext } from "../server";
 
 export async function POST(req: Request) {
   try {
@@ -10,6 +12,13 @@ export async function POST(req: Request) {
       );
     }
 
+    if (o.payment_status === "failed") {
+      return Response.json({status:"failed",error:"Previous checkout failed. Please start a new order."},{status:409});
+    }
+    if (expired(o.created_at)) {
+      const result = await reconcile(db,o);
+      return Response.json({...result, alreadyPaid:result.paid, error:"Checkout expired. Check payment status."},{status:409});
+    }
     const { data: access, error: accessError } = await db
       .from("tt_access")
       .select("online,ordering,expires_at,parent_id")
@@ -52,50 +61,13 @@ export async function POST(req: Request) {
         .eq("provider", "razorpay")
         .maybeSingle();
 
-    let { data } = await lookup();
+    let { data, error: lookupError } = await lookup();
+    if (lookupError) throw Error("Payment lookup unavailable");
     const amount = Math.round(Number(o.grand_total) * 100);
 
-    // If a Razorpay order already exists for this order_id, check Razorpay first so we NEVER allow a second payment!
-    if (data?.provider_order_id) {
-      if (data.status === "paid") {
-        return Response.json(
-          { error: "Payment already received for this order.", alreadyPaid: true },
-          { status: 409 },
-        );
-      }
-
-      const checkRes = await fetch(
-        `https://api.razorpay.com/v1/orders/${encodeURIComponent(data.provider_order_id)}/payments`,
-        { headers, cache: "no-store" },
-      );
-      if (checkRes.ok) {
-        const list = await checkRes.json();
-        const items: any[] = Array.isArray(list?.items) ? list.items : [];
-        let settled = items.find((p) => p.status === "captured");
-        if (!settled) {
-          const authorized = items.find((p) => p.status === "authorized");
-          if (authorized) {
-            const capRes = await fetch(
-              `https://api.razorpay.com/v1/payments/${encodeURIComponent(authorized.id)}/capture`,
-              {
-                method: "POST",
-                headers,
-                body: JSON.stringify({ amount, currency: "INR" }),
-              },
-            );
-            if (capRes.ok) {
-              settled = await capRes.json();
-            }
-          }
-        }
-        if (settled && settled.status === "captured") {
-          await capture(settled, null);
-          return Response.json(
-            { error: "Payment already received for this order.", alreadyPaid: true },
-            { status: 409 },
-          );
-        }
-      }
+    if (data) {
+      const result = await reconcile(db,o);
+      return Response.json({...result, alreadyPaid:result.paid, error:result.paid ? "Already paid." : "Check your previous payment before trying again."},{status:409});
     }
 
     if (!data) {
@@ -150,7 +122,7 @@ export async function POST(req: Request) {
           table_number: o.table_number || null,
         },
       });
-      if (error && error.code !== "23505") {
+      if (error) {
         return Response.json(
           { error: "Unable to record payment intent in the database." },
           { status: 500 },
@@ -159,7 +131,7 @@ export async function POST(req: Request) {
       data = (await lookup()).data;
     }
 
-    if (!data) {
+    if (!data || data.status !== "created" || expired(o.created_at)) {
       return Response.json(
         { error: "Unable to load payment order from database." },
         { status: 500 },
@@ -174,3 +146,4 @@ export async function POST(req: Request) {
     return Response.json({ error: message }, { status: 409 });
   }
 }
+

@@ -366,6 +366,10 @@ export default function OrderDetailPage() {
         const refreshed = await fetchOrderReceipt(order.rawId);
         if (refreshed) setOrder(refreshed);
       } else {
+        if (data?.status === "failed") {
+          const refreshed = await fetchOrderReceipt(order.rawId);
+          if (refreshed) setOrder(refreshed);
+        }
         toast.info(
           data?.status === "failed"
             ? "This payment was not completed. Please place a fresh order from the menu."
@@ -410,7 +414,7 @@ export default function OrderDetailPage() {
   }
 
   if (order.paymentStatus !== "paid") {
-    const isFailed = order.paymentDetails?.status === "failed" || order.paymentStatus === "failed";
+    const isFailed = order.paymentStatus === "failed";
     return (
       <CustomerShell>
         <div className="mx-auto max-w-lg px-4 pb-28 pt-6">
@@ -1019,4 +1023,5 @@ export default function OrderDetailPage() {
     </CustomerShell>
   );
 }
+
 
