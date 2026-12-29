@@ -1,4 +1,4 @@
-import { expired } from "../policy";
+import { expired, remainingSeconds } from "../policy";
 import { reconcile } from "../reconcile";
 import { orderContext } from "../server";
 
@@ -67,11 +67,14 @@ export async function POST(req: Request) {
 
     if (data) {
       const result = await reconcile(db,o);
-      return Response.json({...result, alreadyPaid:result.paid, error:result.paid ? "Already paid." : "Check your previous payment before trying again."},{status:409});
+      // Only reopen the original intent if Razorpay has never seen a payment.
+      if (!("status" in result) || result.status !== "unattempted" || data.status !== "created")
+        return Response.json({...result, alreadyPaid:result.paid, error:result.paid ? "Already paid." : "Check your previous payment before trying again."},{status:409});
     }
 
     if (!data) {
       const res = await fetch("https://api.razorpay.com/v1/orders", {
+        signal: AbortSignal.timeout(8000),
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -137,7 +140,10 @@ export async function POST(req: Request) {
         { status: 500 },
       );
     }
-    return Response.json({ keyId, amount, razorpayOrderId: data.provider_order_id });
+    const remaining = remainingSeconds(o.created_at);
+    if (!remaining) return Response.json({error:"Checkout closed. Check payment status."},{status:409});
+    return Response.json({ keyId, amount, razorpayOrderId: data.provider_order_id,
+      remainingSeconds: remaining, expiresAt: Date.parse(o.created_at) + 120000 });
   } catch (err) {
     const message =
       err instanceof Error && err.message

@@ -1,3 +1,4 @@
+import { remainingSeconds } from "../policy";
 import { backend } from "../server";
 import { reconcile, orderFields } from "../reconcile";
 
@@ -46,7 +47,9 @@ export async function POST(req: Request) {
       }
     }
 
-    return Response.json(await reconcile(db,order));
+    const result = await reconcile(db, order);
+    return Response.json({...result, remainingSeconds: remainingSeconds(order.created_at)},
+      { headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({error:"Payment verification unavailable. Check again before paying."},{status:503});
   }

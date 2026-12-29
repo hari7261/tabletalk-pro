@@ -1,4 +1,5 @@
-import { matches, capture, backend, recordFailure } from "../server";
+import { matches, capture, backend } from "../server";
+import { reconcile, orderFields } from "../reconcile";
 export async function POST(req: Request) {
   const raw = await req.text();
   if (!matches(raw, req.headers.get("x-razorpay-signature") || "", process.env.RAZORPAY_WEBHOOK_SECRET))
@@ -11,12 +12,20 @@ export async function POST(req: Request) {
     } else {
       if (body.event === "payment.failed") {
         const p = body.payload?.payment?.entity;
-        await recordFailure(
-          p?.order_id,
-          p?.id,
-          p?.error_code,
-          p?.error_description || p?.error_reason,
-        );
+        if (!p?.order_id || !p?.id) return new Response(null, { status: 400 });
+        const db = backend();
+        const payment = await db.from("payments").select("order_id")
+          .eq("provider","razorpay").eq("provider_order_id",p.order_id).maybeSingle();
+        if (payment.error) throw Error("Payment lookup unavailable");
+        if (payment.data) {
+          const row = await db.from("orders").select(orderFields).eq("id",payment.data.order_id).single();
+          if (row.error || !row.data) throw Error("Order lookup unavailable");
+          // A failed attempt can coexist with a later successful attempt on the same order.
+          if (row.data.payment_status === "pending") {
+            const state = await reconcile(db, row.data, true);
+            if ("status" in state && state.status === "unattempted") throw Error("Awaiting provider update");
+          }
+        }
       }
       const id = req.headers.get("x-razorpay-event-id");
       if (!id) return new Response(null, { status: 400 });

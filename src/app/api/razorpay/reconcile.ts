@@ -84,6 +84,10 @@ export async function reconcile(
     currency: string;
     error_description?: string;
   }[] = list.items;
+  if (state === "unattempted") {
+    if (order.payment_status === "failed") return {paid:false, status:"failed"};
+    return {paid:false, status:"unattempted"};
+  }
   if (state === "pending") return { paid: false, status: "pending" };
   if (state === "expired") return fail("Checkout expired without a payment.");
   if (state === "failed")
@@ -94,7 +98,7 @@ export async function reconcile(
     throw Error("Payment amount mismatch");
   let settled = payment;
   if (state === "authorized") {
-    if (background) return { paid: false, status: "pending" };
+    if (background || order.payment_status === "failed") return { paid: false, status: "pending" };
     const reply = await fetch(
       "https://api.razorpay.com/v1/payments/" +
         encodeURIComponent(payment.id) +
