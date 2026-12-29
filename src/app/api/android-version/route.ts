@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 // Advance each edition only after its signed APK is available.
 export function GET() {
   return Response.json({
-    standard: { code: 12, name: "0.2.9" },
-    preview: { code: 12, name: "0.2.9" },
+    standard: { code: 13, name: "0.3.0" },
+    preview: { code: 13, name: "0.3.0" },
   }, { headers: { "Cache-Control": "no-store" } });
 }
