@@ -147,15 +147,20 @@ function CheckoutContent() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw Error("Payment check unavailable");
       const left = Number(data?.remainingSeconds);
-      if (Number.isFinite(left)) setDeadline(Date.now() + Math.max(0,left) * 1000);
+      if (Number.isFinite(left)) {
+        const until = Date.now() + Math.min(120,Math.max(0,left)) * 1000;
+        setDeadline(old => Math.min(old ?? until, until));
+      }
       setResumable(["not_started","unattempted"].includes(data?.status) && left > 0);
       setSeparate(data?.status === "pending" && left === 0);
       if (data?.paid || data?.status === "failed") {
         if (attemptKey.current) forgetAttempt(attemptKey.current);
         setPendingOrderId(null);
+        setDeadline(null);
+        setResumable(false);
       }
       if (data?.status === "failed") {
-        toast.error("Payment failed", {description:"Your cart is ready for a new order."});
+        toast.info("Payment unsuccessful. Your cart is saved.");
         return false;
       }
       if (data?.paid) {
@@ -167,7 +172,7 @@ function CheckoutContent() {
         return true;
       }
       if (["not_started","unattempted"].includes(data?.status) && left > 0) {
-        if (!silent) toast.info("No transaction started. Resume the same payment.");
+        if (!silent) toast.info("Your cart is saved.");
         return false;
       }
       if (!silent) {
@@ -235,9 +240,7 @@ function CheckoutContent() {
     if (syncing || checking.current || clientOrderTokenRef.current) return;
     if (separateFrom) {
       if (!separate || pendingOrderId !== separateFrom) return;
-      if (!window.confirm("Order #" + separateFrom.slice(0,8).toUpperCase() +
-        " could still be paid. If you already paid for this meal, check Orders instead. Place a separate order for " + inr(serverTotal) + "?")) return;
-    } else if (pendingOrderId && (!resumable || seconds === 0)) return;
+    } else if (pendingOrderId && (!resumable || !deadline || deadline <= Date.now())) return;
     clientOrderTokenRef.current = true;
     setBusy(true);
     try {
@@ -321,7 +324,7 @@ function CheckoutContent() {
       }
       attemptKey.current = key;
       submittedBasket.current = JSON.stringify(basket);
-      setDeadline(null);
+      if (!previous) setDeadline(null);
       setResumable(false);
       setSeparate(false);
       sessionStorage.setItem("order:" + key,order.id);
@@ -366,9 +369,12 @@ function CheckoutContent() {
           throw err;
         }
 
-        const timeout = Math.min(120, Math.floor(Number(rzp.remainingSeconds)));
+        const now = Date.now();
+        const priorLimit = previous && deadline ? deadline : now + 120000;
+        const timeout = Math.floor(Math.min(120, Number(rzp.remainingSeconds),
+          (priorLimit - now) / 1000, (Number(rzp.expiresAt ?? (now + 120000)) - now) / 1000));
         if (!(timeout > 0)) throw Error("Checkout closed. Check payment status.");
-        const ends = Date.now() + timeout * 1000;
+        const ends = now + timeout * 1000;
         setDeadline(ends);
         const paymentResult = await new Promise<{
           success: boolean;
@@ -390,7 +396,12 @@ function CheckoutContent() {
             finish(result);
           };
           function expire() {
-            if (settled || Date.now() < ends) return;
+            if (settled) return;
+            if (Date.now() < ends) {
+              window.clearTimeout(timer);
+              timer = window.setTimeout(expire, ends - Date.now());
+              return;
+            }
             resolve({success:false,error:"Checkout time ended."});
             try { rzpInstance.close(); } catch { /* SDK may have already closed */ }
           }
@@ -446,6 +457,7 @@ function CheckoutContent() {
               success: false,
               error: response.error?.description || "Payment transaction failed.",
             });
+            try { rzpInstance.close(); } catch { /* already dismissed */ }
           });
 
           timer = window.setTimeout(expire, timeout * 1000);
@@ -462,9 +474,6 @@ function CheckoutContent() {
             return;
           }
           setBusy(false);
-          toast.error("Payment not completed", {
-            description: `${paymentResult.error || "Check your UPI app."} If money was debited, tap "Check payment status" below.`,
-          });
           return;
         }
 
@@ -568,13 +577,13 @@ function CheckoutContent() {
 
         <button
           type="button"
-          disabled={busy || (!!pendingOrderId && (!resumable || seconds === 0)) || syncing || count === 0 || !restaurant.table || onlineReady === false}
+          disabled={busy || (!!pendingOrderId && (!resumable || !seconds)) || syncing || count === 0 || !restaurant.table || onlineReady === false}
           onClick={() => handlePlaceOrder()}
           className="press mt-4 w-full rounded-full bg-primary py-4 text-base font-semibold text-primary-foreground shadow-[var(--shadow-lift)] disabled:opacity-60"
         >
           {busy
             ? (deadline && seconds !== null ? "Payment in progress" : "Opening Razorpay UPI…")
-             : pendingOrderId ? (resumable && seconds !== 0 ? "Resume payment" : "Checking payment")
+             : pendingOrderId ? (resumable && seconds && seconds > 0 ? `Pay ${inr(serverTotal)} via UPI` : "Checking payment")
             : !user
               ? `Verify email & pay ${inr(serverTotal)} via UPI`
               : `Pay ${inr(serverTotal)} via UPI`}
@@ -584,27 +593,21 @@ function CheckoutContent() {
           <p role="status" className="mt-3 text-center text-sm font-semibold tabular-nums">
             {seconds > 0
               ? "Time left · " + Math.floor(seconds/60) + ":" + String(seconds%60).padStart(2,"0")
-              : "Checkout closed. If debited, do not pay again. Check Orders for confirmation."}
+              : "Checkout closed. We’re checking automatically. If debited, don’t pay again."}
           </p>
         )}
         {pendingOrderId && separate && !busy && !syncing && (
           <div className="mt-4 text-center">
+            <p role="status">The earlier payment may still go through. Only order again if you want a second meal.</p>
             <button type="button" onClick={() => handlePlaceOrder(undefined,pendingOrderId)}
               className="press w-full rounded-full border border-primary px-4 py-3 font-semibold text-primary">
-              Start a separate order
+              Place a separate order for {inr(serverTotal)}
             </button>
             <Link href="/orders" className="block py-3 font-semibold">View orders</Link>
           </div>
         )}
-        {pendingOrderId && (
-          <button
-            type="button"
-            disabled={syncing || busy}
-            onClick={() => syncPendingOrder(pendingOrderId, false)}
-            className="press mt-3 w-full rounded-full border border-border bg-card py-3.5 text-sm font-semibold text-foreground hover:border-primary/50 disabled:opacity-60"
-          >
-            {syncing ? "Checking with Razorpay..." : "Already paid? Check payment status"}
-          </button>
+        {pendingOrderId && !resumable && seconds !== 0 && (
+          <p role="status" className="mt-3 text-center text-sm">Checking automatically. If debited, don’t pay again.</p>
         )}
 
         <AuthModal
@@ -631,4 +634,3 @@ export default function CheckoutPage() {
     </Suspense>
   );
 }
-
