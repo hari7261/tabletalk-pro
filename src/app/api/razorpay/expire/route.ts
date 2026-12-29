@@ -5,13 +5,17 @@ import { reconcile, orderFields } from "../reconcile";
 export const maxDuration = 60;
 export async function POST(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (
-    !secret ||
-    secret.length < 32 ||
-    req.headers.get("authorization") !== "Bearer " + secret
-  )
+  const bearer = !!secret && secret.length >= 32 &&
+    req.headers.get("authorization") === "Bearer " + secret;
+  const ticket = req.headers.get("x-tabletalk-dispatch") ?? "";
+  if (!bearer && !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ticket))
     return new Response(null, { status: 401 });
   const db = backend();
+  if (!bearer) {
+    const check = await db.rpc("tt_consume_dispatch", { candidate: ticket });
+    if (check.error) return new Response(null, { status: 503 });
+    if (check.data !== true) return new Response(null, { status: 401 });
+  }
   const now = Date.now();
   const { data, error } = await db
     .from("orders")
