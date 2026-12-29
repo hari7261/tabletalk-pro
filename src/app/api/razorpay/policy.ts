@@ -1,4 +1,9 @@
-export const checkoutWindow = 300_000;
+export const checkoutWindow = 120_000;
+export function remainingSeconds(created: string, now = Date.now()) {
+  const age = now - Date.parse(created);
+  if (!Number.isFinite(age)) throw Error("Invalid checkout time");
+  return Math.max(0, Math.min(120, Math.floor((checkoutWindow - age) / 1000)));
+}
 export function expired(created: string, now = Date.now()) {
   return now - Date.parse(created) >= checkoutWindow;
 }
@@ -24,5 +29,5 @@ export function classify(
   if (items.some((p) => p.status === "authorized")) return "authorized";
   if (items.some((p) => p.status !== "failed")) return "pending";
   if (items.length) return "failed";
-  return overdue ? "expired" : "pending";
+  return overdue ? "expired" : "unattempted";
 }

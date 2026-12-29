@@ -337,7 +337,7 @@ function TrackContent() {
         </p>
         <h1 className="mt-1 text-2xl font-bold">
           {order.paymentStatus !== "paid"
-            ? "Awaiting payment"
+            ? (order.paymentStatus === "failed" ? "Payment failed" : "Awaiting payment")
             : isServed
               ? "Served — Enjoy your meal! 🎉"
               : "Your food is on its way"}
@@ -351,9 +351,11 @@ function TrackContent() {
 
         {order.paymentStatus !== "paid" ? (
           <div className="surface-card mt-6 space-y-4 p-5">
-            <p className="text-sm font-semibold">Payment not completed yet</p>
+            <p className="text-sm font-semibold">{order.paymentStatus === "failed" ? "Checkout closed" : "Payment not completed yet"}</p>
             <p className="text-xs text-muted-foreground">
-              Your order will be sent to the kitchen as soon as your UPI payment is confirmed.
+              {order.paymentStatus === "failed"
+                ? "Your order was not sent to the kitchen. Check your bank before paying again."
+                : "Your order will be sent to the kitchen when payment is confirmed."}
             </p>
             <div className="flex flex-wrap gap-2">
               <Link

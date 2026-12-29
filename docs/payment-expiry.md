@@ -1,12 +1,13 @@
-# Online checkout expiry
+# Two-minute online checkout
 
-Apply only the new migration `supabase/migrations/20261228000100_payment_expiry.sql` to the TableTalk project with the existing foundation. Do not replay the initial schema. Test with Razorpay test credentials before enabling production scheduling.
+The server measures 120 seconds from database order creation. Reopening an untouched Razorpay order only uses the remaining seconds. An external UPI app, a suspended browser or a delayed bank response can outlive the checkout window. A payment with an unresolved debit must remain under verification. An explicit failure or an empty payment list after expiry can release the basket. Counter orders are excluded.
 
-1. Enable Supabase Cron and pg_net before applying the migration. Apply it in a transaction. The migration registers a minute job when both extensions are enabled. For a project with no extensions at migration time, run the final schedule block after enabling them.
-2. Deploy the Next.js changes. Set a random secret of at least 32 characters in the application environment as CRON_SECRET and in Supabase Vault as tabletalk_cron_secret. Never put that value in the APK or source. Confirm the scheduled domain matches the deployment.
-3. Check cron.job_run_details and the HTTP result in net._http_response. A successful run reports checked and errors. Verify with an abandoned sandbox checkout after five minutes, a counter order, a payment awaiting provider confirmation, a confirmed failure and a late paid webhook. Confirm the customer can place another order after failure.
-4. To suspend background checks, unschedule tabletalk-confirm-online. Keep the reconciliation RPC and late-capture support for in-flight payments.
+## Release steps
 
-The server uses database creation time. An empty provider collection or no intent can expire at five minutes. Explicit failed attempts can close earlier. A mixed or unconfirmed provider result stays pending. The scheduled sweep only targets new online checkouts, checks up to 40 per run and never initiates a capture. Old orders can still be checked explicitly. Do not use a device clock to finalize payments.
+1. Confirm the target project matches the web and Android configuration. Verify that the foundation and `supabase/migrations/20261228000100_payment_expiry.sql` are installed. If the latter is absent, install it once in a transaction. Do not replay the foundation or rerun the previous migration.
+2. Enable Cron and pg_net. Configure the same random secret of at least 32 characters as CRON_SECRET on the server and tabletalk_cron_secret in Supabase Vault. Check the scheduled host in the script. Run [checkout-two-minutes.sql](checkout-two-minutes.sql) in the TableTalk SQL editor. The transaction replaces the existing functions and updates the named job. Confirm the job exists and is active. With a once-per-minute sweep, a background status change can take another minute or longer under load. Active clients also check directly.
+3. Configure Razorpay webhooks on the deployed /api/razorpay/webhook endpoint for payment.captured, order.paid and payment.failed. Set the matching webhook signing secret in the server environment as RAZORPAY_WEBHOOK_SECRET and redeploy. Do not use the API key secret for the webhook. Verify webhookConfigured is true at /api/razorpay/availability, then confirm actual signed test deliveries in Razorpay.
+4. Check cron.job_run_details and net._http_response for successful expiry requests. Never expose Vault values, API secrets or event signatures to the client.
+5. Verify with a sandbox order. Dismiss checkout before payment and resume with the same provider order ID. Test no payment after two minutes, a network interruption, failed UPI, delayed confirmation, duplicate events, a paid receipt and a counter order. Confirm the restaurant sees one paid order. Never retry an unconfirmed debit as a fresh payment.
 
-Run policy checks under Node 24 with `node --test scripts/payment-policy.test.mjs`.
+Run `node --test scripts/payment-policy.test.mjs scripts/payment-recovery.test.mjs` under Node 24. The route tests use simulated providers and never call a real gateway.

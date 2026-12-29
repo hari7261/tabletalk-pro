@@ -27,20 +27,27 @@ export async function POST(req: Request) {
     const response = await fetch("https://api.razorpay.com/v1/payments/" + id, {
       headers,
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) throw Error("Could not verify payment with Razorpay.");
     let payment = await response.json();
     if (payment.id !== id || payment.order_id !== data.provider_order_id) {
       throw Error("Payment order mismatch.");
     }
+    if (payment.currency !== "INR" || payment.amount !== Math.round(Number(o.grand_total) * 100))
+      throw Error("Payment amount mismatch.");
     if (payment.status === "authorized") {
+      if (o.payment_status === "failed") throw Error("Closed order. Check payment status.");
       const capRes = await fetch(`https://api.razorpay.com/v1/payments/${id}/capture`, {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         headers,
         body: JSON.stringify({ amount: Math.round(Number(o.grand_total) * 100), currency: "INR" }),
       });
       if (!capRes.ok) throw Error("Could not capture authorized payment.");
       payment = await capRes.json();
+      if (payment.id !== id || payment.order_id !== data.provider_order_id)
+        throw Error("Payment order mismatch.");
     }
     await capture(payment, null, body.signature);
     return Response.json({ success: true });
