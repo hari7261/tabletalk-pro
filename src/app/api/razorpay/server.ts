@@ -117,8 +117,6 @@ export async function capture(p: any, event: string | null, signature?: string |
         : {};
     const patch: Record<string, any> = {
       payment_method: details.method,
-      utr: details.utr,
-      vpa: details.vpa,
       metadata: { ...prevMeta, ...details.metadata },
     };
     if (signature) patch.provider_signature = signature;
