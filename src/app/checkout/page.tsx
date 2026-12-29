@@ -218,7 +218,7 @@ function CheckoutContent() {
     };
   }, [pendingOrderId, busy, syncing, deadline]);
 
-  const handlePlaceOrder = async (overrideUser?: any) => {
+  const handlePlaceOrder = async (overrideUser?: any, separateFrom?: string) => {
     const activeUser = overrideUser || user;
     if (!activeUser) {
       toast.info("Please sign in to complete your UPI payment", {
@@ -233,7 +233,11 @@ function CheckoutContent() {
       return;
     }
     if (syncing || checking.current || clientOrderTokenRef.current) return;
-    if (pendingOrderId && (!resumable || seconds === 0)) return;
+    if (separateFrom) {
+      if (!separate || pendingOrderId !== separateFrom) return;
+      if (!window.confirm("Order #" + separateFrom.slice(0,8).toUpperCase() +
+        " could still be paid. If you already paid for this meal, check Orders instead. Place a separate order for " + inr(serverTotal) + "?")) return;
+    } else if (pendingOrderId && (!resumable || seconds === 0)) return;
     clientOrderTokenRef.current = true;
     setBusy(true);
     try {
@@ -262,8 +266,34 @@ function CheckoutContent() {
         setPendingOrderId(null);
         return;
       }
+      if (separateFrom) {
+        if (sessionStorage.getItem("order:" + key) !== separateFrom || latestBasket.current !== JSON.stringify(basket))
+          throw Error("The cart changed. Review your order again.");
+        const { data: { session } } = await db.auth.getSession();
+        if (!session?.access_token) throw Error("Sign in to check your previous order.");
+        const response = await fetch("/api/razorpay/sync-order", {
+          method:"POST", headers:{Authorization:"Bearer " + session.access_token,"Content-Type":"application/json"},
+          body: JSON.stringify({id:separateFrom}), signal:AbortSignal.timeout(12000),
+        });
+        if (!response.ok) throw Error("Check the previous order before paying.");
+        const state = await response.json();
+        if (state.paid) {
+          forgetAttempt(key);
+          setPendingOrderId(null);
+          clearSubmitted();
+          toast.success("Your previous order was paid. No new payment was opened.");
+          router.push("/track?orderId=" + encodeURIComponent(separateFrom));
+          return;
+        }
+        if (state.status !== "failed" && !(state.status === "pending" && state.remainingSeconds === 0))
+          throw Error("Check the previous order before paying.");
+        if (sessionStorage.getItem("order:" + key) !== separateFrom) throw Error("Review your order again.");
+        forgetAttempt(key);
+        setPendingOrderId(null);
+        setSeparate(false);
+      }
       const previous = sessionStorage.getItem(key);
-      if (pendingOrderId && !previous) throw Error("Open Orders to verify your previous payment.");
+      if (pendingOrderId && !separateFrom && !previous) throw Error("Open Orders to verify your previous payment.");
       const token = previous || crypto.randomUUID();
       sessionStorage.setItem(key, token);
       const { data: order, error } = await db.rpc("tt_checkout", {
@@ -558,7 +588,13 @@ function CheckoutContent() {
           </p>
         )}
         {pendingOrderId && separate && !busy && !syncing && (
-          <Link href="/menu" className="block py-3 text-center font-semibold">Order different items</Link>
+          <div className="mt-4 text-center">
+            <button type="button" onClick={() => handlePlaceOrder(undefined,pendingOrderId)}
+              className="press w-full rounded-full border border-primary px-4 py-3 font-semibold text-primary">
+              Start a separate order
+            </button>
+            <Link href="/orders" className="block py-3 font-semibold">View orders</Link>
+          </div>
         )}
         {pendingOrderId && (
           <button
