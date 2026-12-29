@@ -47,7 +47,24 @@ export async function POST(req: Request) {
       }
     }
 
-    const result = await reconcile(db, order);
+    let result;
+    try {
+      result = await reconcile(db, order);
+    } catch (err) {
+      // Only known states may be reported. No raw provider payloads or customer identifiers in logs.
+      const category = err instanceof Error && [
+        "Provider unavailable", "Payment lookup unavailable", "Payment reconciliation unavailable",
+        "Incomplete payment result", "Payment amount mismatch", "Settlement pending",
+      ].includes(err.message) ? err.message : "Unknown payment check error";
+      console.error("Payment sync", category);
+      if (order.payment_status !== "pending" || !order.tt_request || order.payment_method === "counter")
+        throw err;
+      return Response.json({
+        paid:false, status:"pending", verificationUnavailable:true,
+        remainingSeconds:remainingSeconds(order.created_at),
+        reason:"We couldn't confirm this payment. Check your bank before trying again.",
+      },{headers:{"Cache-Control":"no-store"}});
+    }
     return Response.json({...result, remainingSeconds: remainingSeconds(order.created_at)},
       { headers: { "Cache-Control": "no-store" } });
   } catch {

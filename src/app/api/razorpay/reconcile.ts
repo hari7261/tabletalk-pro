@@ -21,7 +21,7 @@ export async function reconcile(
     throw Error("Invalid online order");
   const { data: row, error } = await db
     .from("payments")
-    .select("id,provider_order_id,provider_payment_id,status,utr,vpa")
+    .select("id,provider_order_id,provider_payment_id,status,metadata")
     .eq("order_id", order.id)
     .eq("provider", "razorpay")
     .maybeSingle();
@@ -30,8 +30,8 @@ export async function reconcile(
     return {
       paid: true,
       paymentId: row?.provider_payment_id,
-      utr: row?.utr,
-      vpa: row?.vpa,
+      utr: row?.metadata?.utr ?? row?.metadata?.acquirer_data?.rrn,
+      vpa: row?.metadata?.vpa,
     };
   if (
     !["pending", "failed"].includes(order.payment_status) ||
@@ -54,7 +54,14 @@ export async function reconcile(
       await recordFailure(id, failureId, "PROVIDER_FAILED", reason);
       return { paid: false, status: "failed", reason };
     }
-    if (error) throw Error("Payment reconciliation unavailable");
+    if (error) {
+      if (!background && error.code === "PGRST202" && !failureId && overdue) {
+        // The gateway had no attempts, but we cannot claim that the database closed the order.
+        console.error("Checkout expiry function unavailable", {code:error.code});
+        return {paid:false, status:"pending", reason:"Checkout expired. The order is still being updated. Check Orders before paying again."};
+      }
+      throw Error("Payment reconciliation unavailable");
+    }
     if (data === "paid") return { paid: true };
     if (data !== "failed") return { paid: false, status: "pending" };
     return { paid: false, status: "failed", reason };

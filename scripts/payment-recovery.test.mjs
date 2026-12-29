@@ -5,10 +5,14 @@ import test from "node:test";
 const base = new URL("../src/app/api/razorpay/",import.meta.url);
 let order, row, attempts, failures, created, captures, providerDown, dbDown;
 const db = {
+  auth:{getUser:async()=>({data:{user:{id:"customer"}}})},
   from(table) {
     return {
-      select(){ return this; }, eq(){ return this; },
-      async maybeSingle(){ return { data: table === "payments" ? row :
+      select(fields){
+        if(table==="payments" && fields.split(",").some(col=>["utr","vpa"].includes(col))) throw Error("42703");
+        return this;
+      }, eq(){ return this; },
+      async maybeSingle(){ return { data: table === "payments" ? row : table === "orders" ? order :
         table === "restaurants" ? {is_active:true} : {online:true,ordering:true} }; },
       async single(){return {data:order};},
       async insert(){return {};}
@@ -17,7 +21,7 @@ const db = {
   async rpc(name) {
     assert.equal(name,"tt_fail_online");
     failures++;
-    return dbDown ? {error:{code:"unavailable"}} : {data:"failed"};
+    return dbDown ? {error:{code:dbDown===true?"unavailable":dbDown}} : {data:"failed"};
   }
 };
 globalThis.mockGateway = {
@@ -46,7 +50,7 @@ const {POST:webhook} = await import(new URL("webhook/route.ts",base));
 const original = globalThis.fetch;
 test.after(()=>{globalThis.fetch=original;delete globalThis.mockGateway;});
 test.beforeEach(()=>{
-  order={id:"local",restaurant_id:"venue",payment_method:"upi",payment_status:"pending",grand_total:2,tt_request:[],created_at:new Date(Date.now()-30000).toISOString()};
+  order={customer_id:"customer",id:"local",restaurant_id:"venue",payment_method:"upi",payment_status:"pending",grand_total:2,tt_request:[],created_at:new Date(Date.now()-30000).toISOString()};
   row={order_id:"local",status:"created",provider_order_id:"order_test"};
   attempts=[]; failures=created=captures=0; providerDown=dbDown=false;
   globalThis.fetch=async(url)=>{
@@ -107,4 +111,33 @@ test("paid orders and counter orders never fail on expiry",async()=>{
   order.payment_method="counter";
   await assert.rejects(reconcile(db,order));
   assert.equal(failures,0);
+});
+
+const {POST:sync} = await import(new URL("sync-order/route.ts",base));
+const check = () => sync(new Request("https://example.org",{method:"POST",headers:{authorization:"Bearer mock"},body:JSON.stringify({id:"local"})}));
+test("paid order reads receipt details from metadata without optional columns",async()=>{
+  order.payment_status="paid";
+  row.metadata={utr:"ref",vpa:"example"};
+  const data=await (await check()).json();
+  assert.equal(data.paid,true);
+  assert.equal(data.utr,"ref");
+  assert.equal(data.vpa,"example");
+});
+test("missing expiry RPC never invents a payment outcome",async()=>{
+  expire();dbDown="PGRST202";
+  const data=await (await check()).json();
+  assert.equal(data.status,"pending");
+  assert.equal(data.remainingSeconds,0);
+  assert.equal(data.paid,false);
+});
+test("provider outage keeps deadline and never enables a duplicate retry",async()=>{
+  expire();providerDown=true;
+  const data=await (await check()).json();
+  assert.equal(data.verificationUnavailable,true);
+  assert.equal(data.status,"pending");
+  assert.equal(data.remainingSeconds,0);
+  assert.equal(failures,0);
+});
+test("unauthenticated requests are denied before reconciliation",async()=>{
+  assert.equal((await sync(new Request("https://example.org"))).status,401);
 });

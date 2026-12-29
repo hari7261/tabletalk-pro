@@ -174,8 +174,6 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
         payments (
           status,
           payment_method,
-          utr,
-          vpa,
           provider_order_id,
           provider_payment_id,
           captured_at,
@@ -225,8 +223,8 @@ export async function fetchOrderReceipt(orderIdentifier: string): Promise<Detail
       ? {
           status: pRow.status || o.payment_status,
           method: pRow.payment_method || meta.method || o.payment_method || "upi",
-          utr: pRow.utr || meta.utr || meta.acquirer_data?.rrn || null,
-          vpa: pRow.vpa || meta.vpa || null,
+          utr: meta.utr || meta.acquirer_data?.rrn || null,
+          vpa: meta.vpa || null,
           providerOrderId: pRow.provider_order_id || null,
           providerPaymentId: pRow.provider_payment_id || null,
           rawCapturedAt: rawCap,
