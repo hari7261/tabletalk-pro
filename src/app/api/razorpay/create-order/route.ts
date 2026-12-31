@@ -67,8 +67,8 @@ export async function POST(req: Request) {
 
     if (data) {
       const result = await reconcile(db,o);
-      // Only reopen the original intent if Razorpay has never seen a payment.
-      if (!("status" in result) || result.status !== "unattempted" || data.status !== "created")
+      // Reuse the original provider ID only after checking every attempt.
+      if (!("status" in result) || (result.status !== "unattempted" && result.status !== "retryable") || data.status !== "created")
         return Response.json({...result, alreadyPaid:result.paid, error:result.paid ? "Already paid." : "Check your previous payment before trying again."},{status:409});
     }
 
@@ -152,4 +152,5 @@ export async function POST(req: Request) {
     return Response.json({ error: message }, { status: 409 });
   }
 }
+
 

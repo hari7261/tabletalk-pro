@@ -141,3 +141,27 @@ test("provider outage keeps deadline and never enables a duplicate retry",async(
 test("unauthenticated requests are denied before reconciliation",async()=>{
   assert.equal((await sync(new Request("https://example.org"))).status,401);
 });
+
+
+test("confirmed failed attempts reuse the order before the original deadline", async () => {
+  attempts = ["failed","failed"];
+  assert.equal((await reconcile(db,order)).status,"retryable");
+  const response = await create({});
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.equal(body.razorpayOrderId,"order_test");
+  assert.ok(body.remainingSeconds > 0 && body.remainingSeconds <= 90);
+  assert.equal(created,0);
+  assert.equal(failures,0);
+});
+test("failed and processing attempts together cannot reopen checkout", async () => {
+  attempts = ["failed","created"];
+  assert.equal((await create({})).status,409);
+  assert.equal(failures,0);
+});
+test("failed attempts expire without restarting the clock",async()=>{
+  attempts=["failed"];
+  expire();
+  assert.equal((await reconcile(db,order)).status,"failed");
+  assert.equal(failures,1);
+});
