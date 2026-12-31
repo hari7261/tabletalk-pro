@@ -97,6 +97,10 @@ export async function reconcile(
   }
   if (state === "pending") return { paid: false, status: "pending" };
   if (state === "expired") return fail("Checkout expired without a payment.");
+  // An attempt failed, but this order can still accept payment until its original deadline.
+  // Never reopen terminal orders, unknown attempts, or a payment still being processed.
+  if (state === "failed" && !overdue && order.payment_status === "pending" && row?.status === "created")
+    return {paid:false,status:"retryable",reason:"Payment failed. Your cart is saved."};
   if (state === "failed")
     return fail(items[0].error_description || "Payment failed.", items[0].id);
   const payment = items.find((p) => p.status === state)!;
@@ -131,3 +135,4 @@ export async function reconcile(
     vpa: details.vpa,
   };
 }
+

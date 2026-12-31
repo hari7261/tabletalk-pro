@@ -1,5 +1,4 @@
 import { backend } from "../server";
-import { checkoutWindow } from "../policy";
 import { reconcile, orderFields } from "../reconcile";
 
 export const maxDuration = 60;
@@ -24,7 +23,8 @@ export async function POST(req: Request) {
     .eq("tt_auto_check", true)
     .neq("payment_method", "counter")
     .not("tt_request", "is", null)
-    .lte("created_at", new Date(now - checkoutWindow).toISOString())
+    .lte("created_at", new Date(now - 10000).toISOString())
+    .or(`tt_checked_at.is.null,tt_checked_at.lt.${new Date(now - 12000).toISOString()}`)
     .order("tt_checked_at", { ascending: true, nullsFirst: true })
     .order("created_at", { ascending: false })
     .limit(40);
@@ -57,3 +57,4 @@ export async function POST(req: Request) {
   );
   return Response.json({ checked, errors }, { status: errors ? 503 : 200 });
 }
+
